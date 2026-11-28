@@ -10,16 +10,17 @@ import Capacitor
 ///   (Save Image / Save Video to Photos, Files, AirDrop).
 /// - `ExternalDisplay`: shows a PNG at one image pixel per screen pixel on an HDMI or AirPlay second screen.
 class PocketBridgeViewController: CAPBridgeViewController {
-    override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
-        let configuration = super.webViewConfiguration(for: instanceConfiguration)
-        let script = WKUserScript(source: PocketBridgeViewController.downloadShim,
-                                  injectionTime: .atDocumentStart,
-                                  forMainFrameOnly: true)
-        configuration.userContentController.addUserScript(script)
-        return configuration
+    override func router() -> Router {
+        return StaticExportRouter()
     }
 
     override func capacitorDidLoad() {
+        // Added here, not in webViewConfiguration(for:): Capacitor swaps in its own userContentController after that
+        // call, which drops scripts added there. capacitorDidLoad runs before the first page load.
+        let script = WKUserScript(source: PocketBridgeViewController.downloadShim,
+                                  injectionTime: .atDocumentStart,
+                                  forMainFrameOnly: true)
+        webView?.configuration.userContentController.addUserScript(script)
         bridge?.registerPluginInstance(PocketSharePlugin())
         bridge?.registerPluginInstance(ExternalDisplayPlugin())
     }
@@ -59,4 +60,23 @@ class PocketBridgeViewController: CAPBridgeViewController {
       }, true);
     })();
     """
+}
+
+/// Capacitor's default router serves index.html for every path without an extension (a single-page app).
+/// Next's static export writes one file per page instead (`/pocket` → `pocket.html`), so a clean path like
+/// `/pocket` opened the home page. This router serves `<path>.html` when that file exists, then falls back to
+/// index.html as before. Paths with an extension are served as they are.
+struct StaticExportRouter: Router {
+    var basePath: String = ""
+
+    func route(for path: String) -> String {
+        let pathUrl = URL(fileURLWithPath: path)
+        guard pathUrl.pathExtension.isEmpty else { return basePath + path }
+        let trimmed = path.hasSuffix("/") ? String(path.dropLast()) : path
+        if !trimmed.isEmpty {
+            let page = basePath + trimmed + ".html"
+            if FileManager.default.fileExists(atPath: page) { return page }
+        }
+        return basePath + "/index.html"
+    }
 }

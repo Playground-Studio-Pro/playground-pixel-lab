@@ -62,4 +62,33 @@ describe('H.264 export', () => {
     const controller = new AbortController(); controller.abort();
     await expect(exportMp4({ ...settings, source: { id: 'x', name: 'x', draw }, input: { screens: [] }, signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' });
   });
+
+  it('accepts WebKit timestamps a microsecond off, and still rejects a reordered frame', async () => {
+    const ctx = { save() {}, restore() {}, setTransform() {}, fillRect() {} };
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+    vi.stubGlobal('VideoFrame', class {
+      timestamp: number;
+      constructor(_canvas: unknown, init: { timestamp: number }) { this.timestamp = init.timestamp; }
+      close() {}
+    });
+    const encoderReturning = (shift: (timestamp: number, index: number) => number) => class {
+      static isConfigSupported = async () => ({ supported: true });
+      state = 'configured';
+      private index = 0;
+      constructor(private callbacks: VideoEncoderInit) {}
+      configure() {}
+      encode(frame: VideoFrame) {
+        this.callbacks.output({ timestamp: shift(frame.timestamp, this.index++), byteLength: 4, type: 'key', copyTo: (b: Uint8Array) => b.set([0, 0, 0, 0]) } as unknown as EncodedVideoChunk,
+          { decoderConfig: { codec: 'avc1.640033', description: new Uint8Array([1, 100, 0, 51, 255, 225, 0]) } });
+      }
+      async flush() {}
+      close() { this.state = 'closed'; }
+    };
+    const run = () => exportMp4({ ...settings, source: { id: 't', name: 't', draw() {} }, input: { screens: [] } });
+    // As seen in iOS 27.2 WKWebView: 4033333 µs comes back as 4033332.
+    vi.stubGlobal('VideoEncoder', encoderReturning((t) => (t % 3 === 0 ? t : t - 1)));
+    await expect(run()).resolves.toMatchObject({ type: 'video/mp4' });
+    vi.stubGlobal('VideoEncoder', encoderReturning((t, i) => (i === 10 ? t + Math.round(1_000_000 / settings.fps) : t)));
+    await expect(run()).rejects.toThrow('reordered or dropped');
+  });
 });
