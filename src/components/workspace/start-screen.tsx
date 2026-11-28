@@ -8,6 +8,7 @@ import { useApp } from "@/state/store";
 import { useUi } from "@/state/ui-store";
 import { useFastMapOpen } from "@/components/shell/fast-map/open-store";
 import { useGuidedLedOpen } from "@/components/shell/guided-led/open-store";
+import { appRoute } from "@/lib/app-routes";
 
 export function formatDate(iso: string) {
   return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -53,6 +54,7 @@ export function StartScreen() {
           <Button onClick={() => openDialog("new-project")}>New project</Button>
           <Button variant="outline" onClick={() => useGuidedLedOpen.getState().show(true)}>LED from a drawing</Button>
           <Button variant="outline" onClick={() => useFastMapOpen.getState().show()}>Fast map</Button>
+          <Button variant="outline" onClick={() => window.location.assign(appRoute("pocket"))}>Pixel Pocket</Button>
           <Button variant="outline" onClick={() => fileRef.current?.click()}>Import project file</Button>
           <ImportProjectInput inputRef={fileRef} />
         </div>

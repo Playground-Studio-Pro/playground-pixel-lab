@@ -1,5 +1,6 @@
 "use client";
 
+import { appRoute } from "@/lib/app-routes";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, ArrowRight, ChevronRight, Plus, X } from "lucide-react";
 import { useCabinetOptions } from "@/components/workspace/cabinet-options";
@@ -80,7 +81,7 @@ function TopBar({ left, right }: { left?: React.ReactNode; right?: React.ReactNo
 
 function Wordmark() {
   return (
-    <span className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+    <a href={appRoute("lab")} title="Back to Pixel Lab" className="flex min-h-11 items-center gap-2 text-sm font-semibold tracking-tight">
       <span aria-hidden="true" className="grid size-5 grid-cols-2 gap-px overflow-hidden rounded-[5px]">
         <span className="bg-[var(--p-fg)]" />
         <span className="bg-[var(--p-accent)]" />
@@ -88,7 +89,7 @@ function Wordmark() {
         <span className="bg-[var(--p-fg)] opacity-60" />
       </span>
       Pixel Pocket
-    </span>
+    </a>
   );
 }
 
