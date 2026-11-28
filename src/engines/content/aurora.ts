@@ -90,6 +90,17 @@ export function auroraPalette(colors: readonly string[]): readonly string[] {
   return valid.length >= 2 ? valid : DEFAULT_AURORA.colors;
 }
 
+/** Makes any input valid settings: anything missing or not offered takes the default. */
+export function normalizeAurora(input: unknown): AuroraSettings {
+  const src = typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
+  const colors = Array.isArray(src.colors) ? src.colors.filter((c): c is string => typeof c === "string" && HEX.test(c)) : [];
+  return {
+    colors: auroraPalette(colors).map((c) => c.toUpperCase()),
+    speed: AURORA_SPEEDS.find((s) => s === src.speed) ?? DEFAULT_AURORA.speed,
+    direction: AURORA_DIRECTIONS.find((d) => d === src.direction) ?? DEFAULT_AURORA.direction,
+  };
+}
+
 /**
  * Settings sent to an output or an export, checked exactly: anything not valid is refused with the reason,
  * never replaced by a default.
