@@ -43,3 +43,6 @@ next-env.d.ts
 # local performance measurement output
 /.perf/
 /public/perf/
+
+# Capacitor iOS: static export copied by scripts/ios/build-web.mjs
+/ios-web/
