@@ -39,6 +39,9 @@ Project
 **Module data.** Each module owns the format of its `data` and its own `version`. The project schema checks only the envelope; the module parses the rest, through `src/modules/module-data.ts`. Schema 1 projects upgrade on read with an empty `modules`.
 
 **Split screens, rotation and mirror (schema 3).** A slice with `parts` is split across outputs: each part is a region of the screen on whole cabinets, placed 1:1 in its own output, and together the parts are exactly the screen. The slice's own `outputId`, `x` and `y` then repeat the first part. A region's `rotation` (degrees, clockwise on screen, about its centre) and `flip` (`none`, `h`, `v`, `hv`) say how the screen reads its content; its output stays a straight 1:1 rectangle. All three are optional and written only when set, so schema 2 files upgrade by changing only `schemaVersion`.
+Module data in use, none of which changes the mapping or any mapping export:
+- `modules["scenes"]` v1: `{ active, scenes: [{ id, name, base, overrides: [{ screenId, sourceId }] }], stagePoses: { [screenId]: "closed" | "open" } }`. Source ids are the Live preview's: a pattern id or `source:<id>`. Parsed by `src/engines/content/scenes.ts`.
+- `modules["mask"]` v1: `{ canvases: { [canvasId]: { enabled, polygons: [[x, y, …]] } } }`, polygons in canvas pixels. A pixel is inside when its centre is inside any polygon (even-odd per polygon). A PNG mask stays in this browser's IndexedDB (`playground-pixel-lab-masks`) and is never saved in the project. Parsed by `src/engines/content/mask.ts`.
 
 ## Derived values
 
