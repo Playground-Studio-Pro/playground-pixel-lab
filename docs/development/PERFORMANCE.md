@@ -248,6 +248,9 @@ Measured 2026-11-12: Apple M1 Max, 32 GB, Chrome, Node 26. Bundle from a product
 
 Each frame is one draw of the room (under 200 triangles, shaded per pixel) and one instanced draw of the particles. The preview renders at the size it is shown, capped at twice the CSS size and never above the target's own resolution.
 
+### Content templates (C1)
+
+Measured 2026-11-25 with `npm run perf:bundle`. Initial JS went from 172.8 to 172.9 KB gzip, for the menu line. The builders and the download are a 1.8 KB chunk, loaded when the item is used; JSZip loads as before. Not timed: building the ZIP. Festival Main Stage's 10 templates, PNG and SVG, downloaded within 6 s in headless Chrome.
 ### Saved settings (Depth Studio and Aurora)
 
 Measured 2026-11-25: production build, Apple M1 Max, headless Chrome 158 at 1280 × 800. Every slider movement is now a project edit (validation, mapping and autosave). Dragging Depth Studio's virtual depth with one input per animation frame, three runs of 120 frames: Festival Main Stage and the 500-screen stress project both had a frame interval p95 of 16.7 to 16.8 ms, with no frame over 20 ms. There's no before figure from the same method. Initial JS stays at 172.8 KB.
