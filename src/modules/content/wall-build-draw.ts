@@ -1,3 +1,5 @@
+import type { LogoRaster } from "@/components/shell/calibration/draw";
+import { isBranded, type BrandKit } from "@/engines/content/brand";
 import type { WorkerShape } from "@/engines/content/wall-build/character";
 import { wallBuildOps, type Box, type WallBuildOp } from "@/engines/content/wall-build/frame";
 import { frameTick, planWallBuild, type WallBuildPlan } from "@/engines/content/wall-build/plan";
@@ -51,7 +53,19 @@ function shape(ctx: CanvasRenderingContext2D, s: WorkerShape) {
   ctx.fill();
 }
 
-export function paintWallBuild(ctx: CanvasRenderingContext2D, ops: readonly WallBuildOp[], scale: number) {
+/** The brand logo, its left `visible` columns, resized in JavaScript so every canvas gets the same bytes. */
+function image(ctx: CanvasRenderingContext2D, op: Extract<WallBuildOp, { kind: "image" }>, scale: number, logo: LogoRaster | null) {
+  const x = Math.round(op.x * scale);
+  const y = Math.round(op.y * scale);
+  const w = Math.round((op.x + op.w) * scale) - x;
+  const h = Math.round((op.y + op.h) * scale) - y;
+  const visible = Math.min(w, Math.round(op.visible * scale));
+  const src = logo?.at(w, h);
+  if (!src || visible < 1) return;
+  ctx.drawImage(src, 0, 0, visible, h, x, y, visible, h);
+}
+
+export function paintWallBuild(ctx: CanvasRenderingContext2D, ops: readonly WallBuildOp[], scale: number, logo: LogoRaster | null = null) {
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
@@ -65,6 +79,8 @@ export function paintWallBuild(ctx: CanvasRenderingContext2D, ops: readonly Wall
     } else if (op.kind === "edge") {
       ctx.fillStyle = op.color;
       edge(ctx, op, scale);
+    } else if (op.kind === "image") {
+      image(ctx, op, scale, logo);
     } else {
       ctx.save();
       ctx.beginPath();
@@ -99,8 +115,15 @@ export function wallBuildPlan(mapping: ResolvedMapping, settings: WallBuildSetti
   return cache.plan;
 }
 
-export function drawWallBuild(ctx: CanvasRenderingContext2D, input: FrameInput, scale: number, settings: WallBuildSettings) {
+/**
+ * With a branded kit, cabinets are built in its primary colour, workers wear its accent, and its logo appears
+ * on each finished wall. `logo` is the kit's decoded logo (`brand-logo.ts`): an export must have it ready.
+ */
+export function drawWallBuild(ctx: CanvasRenderingContext2D, input: FrameInput, scale: number, settings: WallBuildSettings, brand: BrandKit | null = null, logo: LogoRaster | null = null) {
   const mapping = input.context?.mapping;
   if (!mapping) return;
-  paintWallBuild(ctx, wallBuildOps(wallBuildPlan(mapping, settings), frameTick(input.frame, input.fps), settings), scale);
+  const kit = isBranded(brand) ? brand : null;
+  const look = kit ? { ...settings, vest: kit.accent } : settings;
+  const finale = kit ? { primary: kit.primary, accent: kit.accent, aspect: kit.logo.width / kit.logo.height } : undefined;
+  paintWallBuild(ctx, wallBuildOps(wallBuildPlan(mapping, settings), frameTick(input.frame, input.fps), look, finale), scale, logo);
 }

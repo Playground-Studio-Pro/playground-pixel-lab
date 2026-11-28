@@ -1,3 +1,4 @@
+import { finaleOps, type FinaleBrand } from "../brand";
 import { carriedCabinet } from "./cabinet";
 import { heldRect, shade, WALK_STEP_UNITS, WORKER_UNITS, workerShapes, type WorkerInput, type WorkerShape } from "./character";
 import { contrastRatio, DEFAULT_BACKGROUND, isHexColor, OUTLINE_DARK, OUTLINE_LIGHT, outlineFor } from "./contrast";
@@ -22,6 +23,8 @@ export type WallBuildOp =
   /** A 1 px line just inside the box. */
   | ({ readonly kind: "edge"; readonly color: string } & Box)
   /** A worker: shapes offset by `x`, `y`, cut to `clip`. Painted in this order: `under`, `behind`, `boxes`, `front`. */
+  /** The brand logo, its left `visible` columns only (`engines/content/brand`). */
+  | { readonly kind: "image"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly visible: number }
   | { readonly kind: "worker"; readonly x: number; readonly y: number; readonly clip: Box; readonly under?: readonly ({ readonly color: string } & Box)[]; readonly behind: readonly WorkerShape[]; readonly boxes: readonly ({ readonly color: string } & Box)[]; readonly front: readonly WorkerShape[] };
 
 /** A cabinet is brighter for this long after it's placed. */
@@ -232,7 +235,11 @@ function countdownOps(screen: PlanScreen, text: string, longest: number): WallBu
   return ops;
 }
 
-export function wallBuildOps(plan: WallBuildPlan, tick: number, look: WallBuildLook): WallBuildOp[] {
+/**
+ * With a `brand`, placed cabinets take its primary colour and, once a wall's workers have left, the client's
+ * logo appears on it (`finaleOps`). Without one, nothing changes.
+ */
+export function wallBuildOps(plan: WallBuildPlan, tick: number, look: WallBuildLook, brand?: FinaleBrand): WallBuildOp[] {
   const background = isHexColor(look.background) ? look.background : DEFAULT_BACKGROUND;
   const ops: WallBuildOp[] = [{ kind: "fill", x: 0, y: 0, w: plan.width, h: plan.height, color: "#000000" }];
   const edges: WallBuildOp[] = [];
@@ -243,9 +250,10 @@ export function wallBuildOps(plan: WallBuildPlan, tick: number, look: WallBuildL
   // Every wall's fills first, then every edge: where walls share pixels, both grids show.
   for (const screen of plan.screens) ops.push({ kind: "fill", x: screen.x, y: screen.y, w: screen.width, h: screen.height, color: background });
   for (const screen of plan.screens) {
-    const colors = [placedColor(screen, 0, 0), placedColor(screen, 1, 0)];
+    const tone = brand ? { color: brand.primary } : screen;
+    const colors = [placedColor(tone, 0, 0), placedColor(tone, 1, 0)];
     const flash = colors.map((c) => shade(c, 55));
-    const edge = placedEdge(screen);
+    const edge = placedEdge(tone);
     for (const c of screen.cabinets) {
       const placed = tick >= c.placedAt;
       const box = { x: c.x, y: c.y, w: screen.cabinetWidth, h: screen.cabinetHeight };
@@ -283,5 +291,6 @@ export function wallBuildOps(plan: WallBuildPlan, tick: number, look: WallBuildL
       front.push(panel, ...digits);
     }
   }
-  return [...ops, ...edges, ...front];
+  const finale = brand ? finaleOps(plan.screens.map((sc) => ({ x: sc.x, y: sc.y, width: sc.width, height: sc.height, leaves: leaves(sc) })), tick, brand) : [];
+  return [...ops, ...edges, ...front, ...finale];
 }

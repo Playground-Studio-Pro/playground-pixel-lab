@@ -3,7 +3,9 @@ import type { JsonValue, OutputRenderErrorCode, OutputSourceId, Size } from "@/d
 import { OUTPUT_SOURCE_IDS } from "@/domain/physical-output";
 import { auroraPalette, parseAuroraSettings, type AuroraSettings } from "@/engines/content/aurora";
 import { normalizeDepthConfig } from "@/engines/depth/config";
+import { BRAND_DATA_VERSION, isBranded, parseBrandKit, type BrandLogo } from "@/engines/content/brand";
 import { useAurora } from "@/modules/content/aurora-store";
+import { prepareBrandLogo } from "@/modules/content/brand-logo";
 import { createDepthSource, depthMaxSize } from "@/modules/depth-studio/source";
 import { useDepth } from "@/modules/depth-studio/depth-store";
 import type { FrameSource } from "@/preview/contract";
@@ -80,8 +82,14 @@ export function parseOutputSettings(id: string, settings: JsonValue): OutputSour
   if (!(OUTPUT_SOURCE_IDS as readonly string[]).includes(id)) throw new OutputSourceError("SOURCE_UNKNOWN", `"${id}" is not a source the output can play.`);
   switch (id as OutputSourceId) {
     case "calibration-test-card": {
-      const o = exactKeys(id, settings, ["mode", "logo"]);
-      return { id: "calibration-test-card", settings: { mode: oneOf(id, "mode", o.mode, CALIBRATION_MODES), logo: oneOf(id, "logo", o.logo, LOGO_MODES) } };
+      // `brand` is optional, present only for a branded card. It must already be a valid kit with a logo.
+      const { brand: sent, ...rest } = isObject(settings) ? settings : {};
+      const o = exactKeys(id, isObject(settings) ? rest : settings, ["mode", "logo"]);
+      const base = { mode: oneOf(id, "mode", o.mode, CALIBRATION_MODES), logo: oneOf(id, "logo", o.logo, LOGO_MODES) };
+      if (sent === undefined) return { id: "calibration-test-card", settings: base };
+      const brand = parseBrandKit(sent, BRAND_DATA_VERSION);
+      if (!isBranded(brand) || !jsonEqual(brand, sent)) invalid(id, '"brand" must be a normalized brand kit with a logo');
+      return { id: "calibration-test-card", settings: { ...base, brand } };
     }
     case "pixel-grid": {
       const o = exactKeys(id, settings, ["space", "motion"]);
@@ -109,8 +117,8 @@ export function parseOutputSettings(id: string, settings: JsonValue): OutputSour
 export function frozenSettings(id: OutputSourceId): JsonValue {
   switch (id) {
     case "calibration-test-card": {
-      const { mode, logo } = currentCalibrationSettings();
-      return { mode, logo };
+      const { mode, logo, brand } = currentCalibrationSettings();
+      return isBranded(brand) ? { mode, logo, brand: JSON.parse(JSON.stringify(brand)) as JsonValue } : { mode, logo };
     }
     case "pixel-grid":
       return { space: PIXEL_GRID_LIVE_SETTINGS.space, motion: PIXEL_GRID_LIVE_SETTINGS.motion };
@@ -130,9 +138,11 @@ export function frozenSettings(id: OutputSourceId): JsonValue {
 export interface OutputSourceEnv {
   readonly prepareCalibration: () => Promise<CalibrationAssets>;
   readonly depthMaxSize: () => number | null;
+  /** Decodes a brand logo. Defaults to the browser's. */
+  readonly prepareBrandLogo?: (logo: BrandLogo) => Promise<boolean>;
 }
 
-const BROWSER_ENV: OutputSourceEnv = { prepareCalibration: prepareCalibrationSource, depthMaxSize };
+const BROWSER_ENV: OutputSourceEnv = { prepareCalibration: prepareCalibrationSource, depthMaxSize, prepareBrandLogo };
 
 /**
  * A source with its settings fixed, ready to draw the master canvas at scale 1. Rejects with an
@@ -144,6 +154,13 @@ export async function createOutputSource(id: string, settings: JsonValue, master
   switch (parsed.id) {
     case "calibration-test-card": {
       const assets = await env.prepareCalibration();
+      const { brand } = parsed.settings;
+      if (isBranded(brand)) {
+        if (parsed.settings.logo !== "off" && !(await (env.prepareBrandLogo ?? prepareBrandLogo)(brand.logo))) {
+          throw new OutputSourceError("ASSET_MISSING", "The brand logo couldn't be decoded, so the test card can't be exported with it. Pick the logo again, or set the logo to Off.");
+        }
+        return createCalibrationSource(parsed.settings);
+      }
       if (parsed.settings.logo !== "off" && !assets.logo) {
         throw new OutputSourceError("ASSET_MISSING", "The Playground Studio logo didn't load, so the test card can't be exported with it. Reload, or set the logo to Off.");
       }

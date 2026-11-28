@@ -60,8 +60,13 @@ export interface CalibrationInput {
   readonly height: number;
   readonly screens: readonly CalibrationScreen[];
   readonly mode: CalibrationMode;
-  /** `aspect` is the logo's own width divided by height. It is never stretched. */
-  readonly logo: { readonly mode: LogoMode; readonly aspect: number };
+  /**
+   * `aspect` is the logo's own width divided by height. It is never stretched. A brand kit (`engines/content/brand`)
+   * may give the centered logo's rectangle itself (`box`, inside the frame) and a `plate`: the area kept clear around
+   * the logo is filled with `plate.fill` instead of black, with a strip of `plate.band` along its foot. Without
+   * them the card is exactly the Playground card.
+   */
+  readonly logo: { readonly mode: LogoMode; readonly aspect: number; readonly box?: Box; readonly plate?: { readonly fill: string; readonly band: string } };
   readonly elements?: Partial<CalibrationElements>;
   /** Content rate the frame counter is labelled with. Not a browser or panel rate. */
   readonly fps: ContentFps;
@@ -856,7 +861,7 @@ export function buildCalibrationFrame(input: CalibrationInput): CalibrationFrame
   const { width, height, screens, mode } = input;
   const elements = { ...DEFAULT_ELEMENTS, ...input.elements };
   const layers: Layers = { field: [], grid: [], lines: [], plates: [], marks: [], text: [] };
-  const logo = logoRect(width, height, input.logo);
+  const logo = input.logo.mode === "center" && input.logo.box ? input.logo.box : logoRect(width, height, input.logo);
   const frameBox: Box = { x: 0, y: 0, width, height };
   const keepOut = logo && input.logo.mode === "center" ? intersect(expand(logo, Math.round(logo.height * 0.25)), frameBox) : null;
 
@@ -882,7 +887,15 @@ export function buildCalibrationFrame(input: CalibrationInput): CalibrationFrame
   if (logo && input.logo.mode === "watermark") nodes.push({ kind: "logo", ...logo, opacity: CAL_LOGO.watermark.opacity });
   // Appended in loops: a large wall has tens of thousands of line runs, more than a spread call takes.
   for (const layer of [layers.lines, layers.plates, layers.marks]) for (const n of layer) nodes.push(n);
-  if (logo && keepOut) nodes.push(rectNode(keepOut.x, keepOut.y, keepOut.width, keepOut.height, CAL_COLORS.black), { kind: "logo", ...logo, opacity: CAL_LOGO.center.opacity });
+  if (logo && keepOut) {
+    const plate = input.logo.plate;
+    nodes.push(rectNode(keepOut.x, keepOut.y, keepOut.width, keepOut.height, plate?.fill ?? CAL_COLORS.black));
+    if (plate) {
+      const band = Math.max(1, Math.min(Math.round(logo.height / 12), keepOut.y + keepOut.height - (logo.y + logo.height)));
+      nodes.push(rectNode(keepOut.x, keepOut.y + keepOut.height - band, keepOut.width, band, plate.band));
+    }
+    nodes.push({ kind: "logo", ...logo, opacity: CAL_LOGO.center.opacity });
+  }
   for (const n of layers.text) nodes.push(n);
   return { width, height, mode, nodes, logoKeepOut: keepOut, sweep };
 }

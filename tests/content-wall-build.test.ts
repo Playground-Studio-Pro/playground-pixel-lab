@@ -49,7 +49,7 @@ const covers = (b: Box, x: number, y: number) => x >= b.x && y >= b.y && x < b.x
 function pixel(list: readonly WallBuildOp[], x: number, y: number): string | null {
   for (let i = list.length - 1; i >= 0; i--) {
     const o = list[i];
-    if (o.kind === "worker" || !covers(o, x, y)) continue;
+    if (o.kind === "worker" || o.kind === "image" || !covers(o, x, y)) continue;
     if (o.kind === "fill") return o.color;
     if (x === o.x || y === o.y || x === o.x + o.w - 1 || y === o.y + o.h - 1) return o.color;
   }

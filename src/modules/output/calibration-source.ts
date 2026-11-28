@@ -3,6 +3,9 @@ import { buildCalibrationFrame, type CalibrationFrame, type CalibrationMode, typ
 import { calibrationTargets, screenLabel } from "@/components/shell/calibration/from-mapping";
 import { CAL_COLORS, CAL_LOGO_ASSET, screenAccent } from "@/components/shell/calibration/tokens";
 import type { FrameInput, FrameSource } from "@/preview/contract";
+import { CARD_LOGO, fitLogo, isBranded, type BrandKit } from "@/engines/content/brand";
+import { brandLogoRaster, onBrandLogoReady } from "@/modules/content/brand-logo";
+import { useBrand } from "@/modules/content/brand-store";
 import { useCalibrationSource } from "./calibration-store";
 import { createLogoRaster } from "./logo-raster";
 
@@ -82,31 +85,53 @@ function masterScreens(input: FrameInput): readonly CalibrationScreen[] {
 export interface CalibrationSettings {
   readonly mode: CalibrationMode;
   readonly logo: LogoMode;
+  /**
+   * The client's brand, when it has a logo: its logo replaces the Playground logo, centred on the largest screen
+   * on a plate of the primary colour with an accent strip. Reference colours, grid and labels don't change.
+   * Exports must `prepareBrandLogo` first. Absent or null: the Playground card, unchanged.
+   */
+  readonly brand?: BrandKit | null;
 }
 
 /** The Live preview's current settings. */
 export function currentCalibrationSettings(): CalibrationSettings {
   const { mode, logoByMode } = useCalibrationSource.getState();
-  return { mode, logo: logoByMode[mode] };
+  const { kit } = useBrand.getState();
+  return { mode, logo: logoByMode[mode], brand: isBranded(kit) ? kit : null };
 }
 
 /** Last frame built, reused while the inputs it depends on are the same. Only counters change per frame. */
 let cache: { key: readonly unknown[]; frame: CalibrationFrame } | null = null;
 
 export function calibrationFrameFor(input: FrameInput, settings: CalibrationSettings = currentCalibrationSettings()): CalibrationFrame {
-  const key = [input.context?.mapping ?? input.screens, input.width, input.height, input.fps, settings.mode, settings.logo];
+  const brand = isBranded(settings.brand) ? settings.brand : null;
+  const key = [input.context?.mapping ?? input.screens, input.width, input.height, input.fps, settings.mode, settings.logo, brand];
   if (cache && cache.key.length === key.length && cache.key.every((v, i) => v === key[i])) return cache.frame;
+  const screens = masterScreens(input);
   const frame = buildCalibrationFrame({
     width: input.width,
     height: input.height,
-    screens: masterScreens(input),
+    screens,
     mode: settings.mode,
-    logo: { mode: settings.logo, aspect: CAL_LOGO_ASSET.width / CAL_LOGO_ASSET.height },
+    logo: brand ? brandedLogo(input, screens, settings.logo, brand) : { mode: settings.logo, aspect: CAL_LOGO_ASSET.width / CAL_LOGO_ASSET.height },
     fps: input.fps,
     motion: true,
   });
   cache = { key, frame };
   return frame;
+}
+
+/** The largest screen, inside the master: a centred logo there is on a screen, never in a gap between walls. */
+function brandedLogo(input: FrameInput, screens: readonly CalibrationScreen[], mode: LogoMode, brand: BrandKit & { logo: NonNullable<BrandKit["logo"]> }) {
+  const aspect = brand.logo.width / brand.logo.height;
+  const clip = (r: CalibrationScreen["rect"]) => {
+    const x = Math.max(0, r.x);
+    const y = Math.max(0, r.y);
+    return { x, y, width: Math.min(input.width, r.x + r.width) - x, height: Math.min(input.height, r.y + r.height) - y };
+  };
+  const largest = screens.map((s) => clip(s.rect)).filter((r) => r.width > 0 && r.height > 0).sort((a, b) => b.width * b.height - a.width * a.height)[0];
+  const box = largest ? fitLogo(largest, aspect, CARD_LOGO) : null;
+  return { mode, aspect, ...(box ? { box } : {}), plate: { fill: brand.primary, band: brand.accent } };
 }
 
 function drawTestCard(ctx: CanvasRenderingContext2D, input: FrameInput, scale: number, settings: CalibrationSettings) {
@@ -116,7 +141,8 @@ function drawTestCard(ctx: CanvasRenderingContext2D, input: FrameInput, scale: n
   // Master pixels no screen covers stay black, as on the wall.
   ctx.fillStyle = CAL_COLORS.black;
   ctx.fillRect(0, 0, Math.ceil(input.width * scale), Math.ceil(input.height * scale));
-  const options = { scale, fontFamily, logo, frame: input.frame, fps: input.fps };
+  const brandLogo = isBranded(settings.brand) ? brandLogoRaster(settings.brand.logo) : null;
+  const options = { scale, fontFamily, logo: isBranded(settings.brand) ? brandLogo : logo, frame: input.frame, fps: input.fps };
   drawCalibration(ctx, frame, options, "static");
   drawCalibration(ctx, frame, options, "counters");
   ctx.restore();
@@ -145,9 +171,13 @@ export const calibrationSource: FrameSource = {
   subscribe(onChange) {
     listeners.add(onChange);
     const unsubscribe = useCalibrationSource.subscribe(onChange);
+    const stopBrand = useBrand.subscribe(onChange);
+    const stopLogo = onBrandLogoReady(onChange);
     return () => {
       listeners.delete(onChange);
       unsubscribe();
+      stopBrand();
+      stopLogo();
     };
   },
 };

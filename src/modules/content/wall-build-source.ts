@@ -1,5 +1,7 @@
 import type { FrameSource } from "@/preview/contract";
 import type { drawWallBuild as Draw } from "./wall-build-draw";
+import { brandLogoRaster, onBrandLogoReady } from "./brand-logo";
+import { useBrand } from "./brand-store";
 import { useWallBuild } from "./wall-build-store";
 
 /**
@@ -34,8 +36,9 @@ export const wallBuildSource: FrameSource = {
   name: "Wall Build",
   draw(ctx, input, { scale }) {
     const { settings } = useWallBuild.getState();
+    const { kit } = useBrand.getState();
     if (draw && input.context) {
-      draw(ctx, input, scale, settings);
+      draw(ctx, input, scale, settings, kit, brandLogoRaster(kit.logo));
       return;
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -44,7 +47,14 @@ export const wallBuildSource: FrameSource = {
   },
   subscribe(onChange) {
     waiting.add(onChange);
-    const stop = useWallBuild.subscribe(onChange);
+    const stopSettings = useWallBuild.subscribe(onChange);
+    const stopBrand = useBrand.subscribe(onChange);
+    const stopLogo = onBrandLogoReady(onChange);
+    const stop = () => {
+      stopSettings();
+      stopBrand();
+      stopLogo();
+    };
     void prepareWallBuildSource().catch(() => undefined);
     return () => {
       waiting.delete(onChange);
