@@ -42,6 +42,7 @@ Project
 Module data in use, none of which changes the mapping or any mapping export:
 - `modules["scenes"]` v1: `{ active, scenes: [{ id, name, base, overrides: [{ screenId, sourceId }] }], stagePoses: { [screenId]: "closed" | "open" } }`. Source ids are the Live preview's: a pattern id or `source:<id>`. Parsed by `src/engines/content/scenes.ts`.
 - `modules["mask"]` v1: `{ canvases: { [canvasId]: { enabled, polygons: [[x, y, …]] } } }`, polygons in canvas pixels. A pixel is inside when its centre is inside any polygon (even-odd per polygon). A PNG mask stays in this browser's IndexedDB (`playground-pixel-lab-masks`) and is never saved in the project. Parsed by `src/engines/content/mask.ts`.
+- `modules["brand"]` v1: `{ name, primary, accent, logo: { src, width, height } | null }`. Colours `#RRGGBB` upper case; `name` at most 60 characters. The logo is a PNG data URL resized at import to at most 1024 px on its longer side and 900 000 characters, so it stays inside the project file and under the output window's 1 MiB settings limit. Applied to the test card and Wall Build only while a logo is set. Parsed by `src/engines/content/brand.ts`. Storage choice: proposal in the brand kit PR, not yet a project-wide media decision.
 
 ## Derived values
 

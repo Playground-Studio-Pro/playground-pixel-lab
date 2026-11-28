@@ -2,6 +2,9 @@ import { OUTPUT_SOURCE_IDS, type OutputSourceId, type Size } from "@/domain/phys
 import { auroraLoopSeconds, type AuroraSpeed } from "@/engines/content/aurora";
 import type { WallBuildSettings } from "@/engines/content/wall-build/settings";
 import { prepareWallBuildSource, WALL_BUILD_SOURCE_ID } from "@/modules/content/wall-build-source";
+import { isBranded, type BrandKit } from "@/engines/content/brand";
+import { brandLogoRaster, prepareBrandLogo } from "@/modules/content/brand-logo";
+import { useBrand } from "@/modules/content/brand-store";
 import { useWallBuild } from "@/modules/content/wall-build-store";
 import type { FrameSource } from "@/preview/contract";
 import { createOutputSource, frozenSettings } from "./output-sources";
@@ -57,16 +60,22 @@ export function patternLoopNote(id: "content-flow" | "aurora-gradient", seconds:
   return `The picture repeats every ${loop} s at ${auroraSpeed}× flow speed, so a ${seconds} s file won't loop seamlessly. Use a multiple of ${loop} s.`;
 }
 
-/** Wall Build with fixed settings. It never reads the store, and never draws before its engine is loaded. */
-export async function createWallBuildExportSource(settings: WallBuildSettings): Promise<FrameSource> {
+/**
+ * Wall Build with fixed settings and brand. It never reads a store, and never draws before its engine and the
+ * brand logo are loaded: a logo that can't be decoded refuses the export instead of leaving the finale empty.
+ */
+export async function createWallBuildExportSource(settings: WallBuildSettings, brand: BrandKit | null = null): Promise<FrameSource> {
   await prepareWallBuildSource();
+  const kit = isBranded(brand) ? brand : null;
+  if (kit && !(await prepareBrandLogo(kit.logo))) throw new Error("The brand logo couldn't be decoded. Pick the logo again in Content > Brand.");
+  const logo = kit ? brandLogoRaster(kit.logo) : null;
   const { drawWallBuild } = await import("@/modules/content/wall-build-draw");
   return {
     id: WALL_BUILD_SOURCE_ID,
     name: "Wall Build",
     draw(ctx, input, { scale }) {
       if (!input.context) throw new Error("Wall Build needs the resolved mapping to export.");
-      drawWallBuild(ctx, input, scale, settings);
+      drawWallBuild(ctx, input, scale, settings, kit, logo);
     },
   };
 }
@@ -75,6 +84,6 @@ export async function createWallBuildExportSource(settings: WallBuildSettings): 
 export function createExportSource(sourceId: string, master: Size): Promise<FrameSource> {
   const id = exportSourceId(sourceId);
   if (!id) return Promise.reject(new Error(`"${sourceId}" can't be exported.`));
-  if (id === WALL_BUILD_SOURCE_ID) return createWallBuildExportSource({ ...useWallBuild.getState().settings });
+  if (id === WALL_BUILD_SOURCE_ID) return createWallBuildExportSource({ ...useWallBuild.getState().settings }, useBrand.getState().kit);
   return createOutputSource(id, frozenSettings(id), master);
 }
