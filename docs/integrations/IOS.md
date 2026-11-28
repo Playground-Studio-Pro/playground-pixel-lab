@@ -4,7 +4,7 @@ Status: **spike.** The Capacitor shell is on `main` (PR #80); simulator fixes in
 
 ## Result on the iPhone SE simulator (2026-11-28)
 
-Xcode 27.2, iOS 27.2 runtime, *iPhone SE (3rd generation)* simulator (375 × 667 pt), Debug build, `main` at 318de69 plus the fixes below. Screenshots in the PR.
+Xcode 27.2, iOS 27.2 runtime, *iPhone SE (3rd generation)* simulator (375 × 667 pt), Debug build, `main` at 318de69 plus the fixes below. Screenshots were sent to the Lead with the report; none are kept in the repo.
 
 | Check | Result |
 | --- | --- |
