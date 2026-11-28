@@ -17,6 +17,7 @@ import {
   Minus,
   Plus,
   Redo2,
+  Smartphone,
   Undo2,
 } from "lucide-react";
 import { useGuidedLedOpen } from "@/components/shell/guided-led/open-store";
@@ -243,6 +244,10 @@ export function TopBar() {
         <div className="text-muted-foreground">Master canvas</div>
       </div>
 
+      <Button variant="ghost" size="sm" className="rounded" onClick={() => window.location.assign(appRoute("pocket"))} data-testid="open-pocket">
+        <Smartphone />
+        <span className="max-[1279px]:sr-only">Pocket</span>
+      </Button>
       <Button variant="outline" size="sm" className="rounded" onClick={() => openDialog("preview")}>Preview</Button>
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button size="sm" className="rounded" />}>
