@@ -335,3 +335,14 @@ Measured 2026-11-25 in the in-app Chromium of the Claude desktop app, pane visib
 | Festival Main Stage (5 of 6 screens, 5120 × 1664 master) | 5 | 150 (5 s, 30 fps) | 750 | 9.4 s | 12.5 ms | 4.5 MB |
 
 JS heap (`performance.memory`) peaked at 78 MB against 62 MB before the export (HP Stage) and 76 MB (Festival). The encoded files live in Chromium's blob storage, not the JS heap, so that figure doesn't include them, and the renderer's own memory wasn't measured. Every screen draws the whole master frame, so the time grows with the number of screens times the master's draw time.
+## Fast map (Product Design, 2026-11-25)
+
+`npm run perf:bundle`, production build, same machine as the baseline.
+
+| | Before (main `b433074`, and PR #70) | After (Fast map interface) |
+| --- | --- | --- |
+| Initial JS | 172.8 KB gzip | 172.9 KB gzip (+0.1: `open-store.ts` and the start screen button) |
+| Largest lazy chunk | 163.2 KB gzip | 161.9 KB gzip (chunks are split differently; the app code didn't shrink) |
+| Fast map chunk, on first use | n/a | 12.3 KB gzip (36.9 KB raw), engine included |
+
+Parsing and arranging the 8-screen HP Stage list, and 60-screen seeded lists, run on every keystroke with no visible delay on this machine. That is not measured with timings yet.
