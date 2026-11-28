@@ -22,6 +22,9 @@ const eslintConfig = defineConfig([
     "desktop/.staging/**",
     "desktop/web/**",
     "desktop/dist/**",
+    // Capacitor iOS: copies of the static export (docs/integrations/IOS.md).
+    "ios-web/**",
+    "ios/App/App/public/**",
   ]),
 ]);
 
