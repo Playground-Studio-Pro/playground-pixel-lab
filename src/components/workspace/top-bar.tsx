@@ -27,6 +27,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AlignMode } from "@/engines/align";
 import { hasErrors } from "@/engines/validation";
+import { appRoute } from "@/lib/app-routes";
 import { cn } from "@/lib/utils";
 import { alignSelection, reportError } from "@/state/actions";
 import { exportManifest, exportPng, exportProjectFile, exportReport, exportResolumePackage, exportSvg, type MapSource } from "@/state/export-actions";
@@ -122,6 +123,7 @@ export function TopBar() {
           <DropdownMenuItem onClick={() => app.duplicateCurrentProject().catch(reportError)}>Duplicate project</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => useGuidedLedOpen.getState().show()}>Guided LED setup</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => window.location.assign(appRoute("pocket"))}>Open Pixel Pocket</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => fileRef.current?.click()}>Import project file</DropdownMenuItem>
           <DropdownMenuItem onClick={() => exportProjectFile()}>Export project file</DropdownMenuItem>
