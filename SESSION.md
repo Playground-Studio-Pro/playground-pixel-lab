@@ -1,10 +1,10 @@
 # Session
 
-Current state only. Replace it, don't accumulate. Latest update: 2026-11-26. Alpha 0.1 physical tests are still open, and a feature sprint is on branches, unmerged. Handoff: [HANDOFF](docs/agents/HANDOFF.md).
+Current state only. Replace it, don't accumulate. Latest update: 2026-11-28. Alpha 0.1 physical tests are still open. The feature sprint is merged into `main` (owner's OK, 2026-11-28). Handoff: [HANDOFF](docs/agents/HANDOFF.md).
 
 ## Now (2026-11-26)
 
-- `main` = `b433074`. Nothing from the sprint is merged; every merge needs the owner's OK for that PR.
+- `main` has the whole sprint: #66, #71, #74, #79, #57, #67, #75, #72, #70, #73, #77 and this PR, merged in that order on 2026-11-28 with the owner's OK. #58 and #69 are replaced (by this PR and #77). Every merge still needs the owner's OK for that PR.
 - **Alpha 0.1 is still open.** Still to do: the 30-minute rehearsal (it also covers Wi-Fi off and a visible check of the reopen fix), the Samsung monitor, colours at an LED processor, licensed Arena and Windows. Done: the HP monitor runs, and the HP Stage demo end to end with Arena 7.28.1 (owner, 2026-11-25).
 - **Open PRs and merge order:** 66 → 71; 57 → 67 → 75; 69; 72; 70 → 73 → 77; 74; 76 (docs, Puebla pilot); 58 (superseded by this update).
 - **Owner decisions on 2026-11-25 and 26:**

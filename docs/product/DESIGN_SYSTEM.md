@@ -107,6 +107,26 @@ Product Design owns the design and the preview. Three things belong to other lan
 | Output Engineering | Calibration frames in the Export menu and the Resolume package | An `ExportEntry` per mode. `PixelMapScene` has no image node and its text is centered Arial, so either add `image` and left-aligned monospace text to `SceneNode`, or rasterize `CalNode`s directly as `calibration-view.tsx` does. The dialog's own "Export frame (PNG)" is a stopgap until then. An SVG version needs the font embedded or converted to outlines |
 | Lead Architect | The mapping canvas still draws the checkerboard | `workspace-canvas.tsx` could take its screen fill and labels from `tokens.ts`. Inconsistency 2 below still applies |
 
+## Fast map
+
+From a supplier's screen list to a mapped wall in three steps. Opened from the start screen (**Fast map**) or from Mapping (the explorer's "Fast map" row). It replaces the workspace until **Back to Mapping**.
+
+**Code.** The engine is `src/engines/fast-map/`, pure; the interface is `src/components/shell/fast-map/`, loaded on first use. `open-store.ts` is the only part in the shell bundle.
+
+| Step | What it does | Rules |
+| --- | --- | --- |
+| 1 Paste | The list, read on every keystroke: errors per line, then each screen with its size and how its cabinet was found. Stage, content and output previews | Nothing is created until every line is valid. A pitch that comes in more than one cabinet size is an error, with a button per size. One pick per pitch applies to every line of that pitch without a size, never to lines that state one, and says so: "P3.9: 500×500 mm, applied to 5 lines without a size", with Clear |
+| 2 Arrange | Output size, how many outputs, space between screens in content (px) and on stage (mm) | Never scales. Says what doesn't fit, and offers the number of outputs that would hold everything. **Create screens** is one edit and one undo step. On a project that already has screens: **Add** keeps them exactly, **Replace** asks first |
+| 3 Fix | The screens, numbered in project order, matching SCR-01, SCR-02 on the test card. Content and output previews | Keys below. Each change is one undo step. An error is shown with its reason and stays in the project until fixed |
+
+**Keys in Fix.** `1`–`9` choose a screen. `X` then two numbers swaps their outputs; `T` then two numbers gives the second the first's content. Arrows move the chosen output 1 px, Shift 10 px. ⌘Z / Ctrl+Z undo, ⇧⌘Z / Ctrl+Y redo, Esc cancels. No key fires while typing in a field or while a dialog or menu is open (`keys.ts`, tested). The workspace's own shortcuts are off while Fast map is open.
+
+**Previews** are SVG drawings of `resolveMapping` rectangles: screen color at 55%, white outline when chosen, the number in white with a dark stroke. Screens showing the same content share one label, "3 = 5". The stage is drawn in millimetres because browsers can't draw text at micrometre sizes; nothing is computed from the drawing.
+
+**Send to the wall.** `wall-link.ts` is the hook: another lane registers a link, and Fix sends each change through it, only when the map has no errors. Nothing registers one yet, and Fix says so.
+
+**Inspector.** With "Same as content position" on, the Content position section says that moving the content also moves the output: the trap from Act 4 of the HP Stage demo.
+
 ## Known inconsistencies
 
 Found in the audit, recorded for [Phase 1](ROADMAP.md#phase-1-mapping-studio). Only item 9 has been partly fixed so far.
@@ -124,3 +144,16 @@ Found in the audit, recorded for [Phase 1](ROADMAP.md#phase-1-mapping-studio). O
 | 9 | The status bar hint truncates. The top bar is fixed: the save status has a fixed width, and below 1440 px the align buttons fold into one menu. It fits from 1200 px up with no overlap | `workspace-canvas.tsx` |
 | 10 | The cursor readout keeps the previous view's unit until the pointer moves | `workspace-canvas.tsx` |
 | 11 | Microinteractions are component defaults rather than designed | Throughout |
+
+## Guided LED setup
+
+From a constructivo to test cards, for a new LED project. Opened from the start screen (**LED from a drawing**) or the project menu (**New LED project from a drawing**, **Guided LED setup**). It replaces the workspace until **Back to Mapping**, like Fast map, with the same header, step tabs, 360 px side panel and stage-coloured preview.
+
+- **Steps:** Drawing, Screens, Questions, Review, Export. A step tab is enabled once what it needs exists.
+- **Every value says where it came from:** a badge per value, Read (signal green), Typed (neutral), Guessed (warn, with a **Yes** to accept), Missing (destructive). The reason is under the field (“Read “6000”, taken as millimetres”). Colour is never the only carrier: the badge has a word.
+- **The drawing** is shown with the screens as an overlay: blue found, amber unsure or asked about, green selected. Draw mode adds a screen by dragging; **Add without drawing** does the same from the keyboard.
+- **Questions** come one per missing value, phrased about the screens (“How big is the gap between Wing left and Centre?”), and the screens they are about are highlighted on the drawing. Rounding offers Round down (n), Round up (n), Keep as a warning, per size or for all.
+- **Processors** show their catalog values with “Not checked against the manufacturer's PDF” and the source line.
+- **Export** lists every file with its pixel size, offers one ZIP, and previews the selected card reduced, saying the PNG's real size.
+- **Storage:** the panel says plainly that the drawing and render stay on this computer, not in the project file.
+- **Decisions in the flow:** a screen larger than one output, where to cut it, how many outputs and processor units, and each part's output are questions asked only when they apply. Each option says what follows from it; a suggested option carries a **Proposed** badge and applies only when clicked. The cut is drawn on the drawing as a red dashed line. Until the project model can store screen parts, "Split" is shown as "Needs a format change, not available yet" and can't be chosen.

@@ -37,7 +37,7 @@ Read first:
 | C3 | Saved content layouts | ⏸ | L2, C2 |
 | C4 | Stage mockup still, in the Physical view | ⏸ | C2 |
 | C5 | Video generation adapter, as a design note | ⏸ | User decision on keys versus a backend |
-| C6 | [Wall Build](../product/MODULES.md#wall-build) V1 | ✅ Character still first, then the rest. Merges after Alpha 0.1 | Owner approval of the still |
+| C6 | [Wall Build](../product/MODULES.md#wall-build) V1 | Built, draft PR. Merges after Alpha 0.1 | Alpha 0.1 physical tests |
 
 ### C1 Content templates
 
@@ -79,9 +79,35 @@ No network code until the user decides.
 
 ## Status
 
+**2026-11-23, C6 Wall Build V1: built, on a draft PR.** It merges only after Alpha 0.1 passes its physical tests.
+- **Character:** Pitch (working name), approved by the owner in this session after two fixes, contrast and a clear face while carrying overhead. Original art, described as data in `src/engines/content/wall-build/character.ts`.
+- **Engine:** `src/engines/content/wall-build/`. `plan.ts` schedules every cabinet from `ResolvedMapping`; `frame.ts` turns a tick into flat operations; time is whole ticks (600 a second), so every content FPS gives the same moment.
+- **Module:** `src/modules/content/` has the source, store, controls and painting. The engine and controls load on first use. Settings aren't saved.
+- **Registration:** four small edits outside this lane, reviewed by the Lead Architect: `modules/registry.ts`, `modules/catalog.ts`, `components/workspace/canvas-header.tsx`, and `modules/output/studio-panel.tsx` (Output Engineering), which now lists only sources it can export.
+- **Low walls** (one or two rows, fixed after the owner's demo): the worker is the largest that stays whole inside the wall in every pose it uses there, measured from its own shapes (`fit.ts`). Festival Main Stage: Ribbon 120 px, DJ Booth 192 px. Where there's no room beside the cabinet, it comes down from above and the worker guides it in. Below 8 px a wall builds without workers. Other walls draw exactly as before.
+- **Not exportable:** a test keeps `wall-build` out of `OUTPUT_SOURCE_IDS`.
+- **Tests:** `tests/content-wall-build.test.ts` and `tests/content-wall-build-character.test.ts`, 102 tests. Measurements are in [PERFORMANCE](../development/PERFORMANCE.md#wall-build-live-preview-source-c6).
+- **Found, not fixed:** the Aurora settings panel is cut off by the Live preview header, which scrolls sideways (`overflow-x-auto`). Wall Build's panel is fixed to the window, so it isn't affected.
+
 **2026-11-08, Sprint 1: Aurora Gradient, merged in PR #9** (approved by the user in this session; not one of C1–C5).
 - A new Motion Lab pattern, "Aurora Gradient", in the Live preview pattern selector. Pure engine in `src/engines/content/aurora.ts`: deterministic by frame number, defined once over the master canvas, loops exactly every 20 s ÷ flow speed.
 - Settings: palette presets plus three editable colors, flow speed (0.25× to 4×) and eight directions. Module state in `src/modules/content/aurora-store.ts`, not saved (waits for L2). Controls in `src/modules/content/aurora-controls.tsx`, a compact button in the header that opens the settings.
 - Tests: `tests/content-aurora.test.ts`, 23 tests for determinism, loop closure, FPS independence, settings, and continuity across every Festival Main Stage seam.
 - Small edits in Lead Architect files, listed in the PR: `domain/motion.ts`, `engines/motion/patterns.ts`, `preview/live-renderer.ts`, `components/motion/live-preview.tsx`, `components/workspace/canvas-header.tsx`.
 - C1 not started yet.
+
+**2026-11-25: C1 content templates** (owner's choice, branch `feature/content-templates`).
+- Export → Content templates (.zip): a PNG and an SVG for every screen, content canvas and output, at its exact pixel size. Each shows the cabinet grid, both safe areas (5 % and 10 % in), each screen's edge in its colour, and the name, resolution, position and cabinets.
+- Pure builders in `src/exports/templates/templates.ts`, as an `ExportEntry`. The download is in `src/modules/content/template-export.ts`, loaded when the item is used; it reuses `zipPackage`.
+- One menu line in `top-bar.tsx`, a coordinated file. Existing exports are unchanged, and a test pins their bytes.
+**2026-11-25: typed values** (owner's request, branch `feature/content-typed-values`).
+- Every Content slider has an editable number: Depth Studio's twelve values and its loop position. Every Content color takes `#RRGGBB`: Depth Studio's palette and Aurora's colors. None had text entry before.
+- Parsing is pure, in `src/engines/content/typed-value.ts`; the fields are in `src/modules/content/value-fields.tsx`. Aurora's panel moved to `settings-popover.tsx`, fixed to the window, because the Live preview header cut it off.
+- Not sliders, so unchanged: Aurora's flow speed and direction, frame rates, playback speed and test card options are fixed choices. Aurora's speeds are powers of two so the loop closes exactly.
+
+**2026-11-25: saved looks** (owner's request, branch `feature/content-saved-looks`, after typed values).
+- Depth Studio's scene and Aurora's settings are saved with the project, under `modules["depth-studio"]` and `modules["aurora"]`, version 1: `{ settings, looks }`. No schema change. Every change autosaves and undoes. A drag of one value is one undo step.
+- Opening a project never edits it. A project without this data, or with data that can't be read, shows the defaults.
+- Named looks: save the current settings, apply, rename, delete. Each undoes in one step. A look keeps its own copy of the settings.
+- `saved-content.ts` binds a store to the project. The stores don't import the project store, so the output page still can't reach it.
+- Not saved: Depth Studio's framing target, perspective guides and playback position, which are editor state.
