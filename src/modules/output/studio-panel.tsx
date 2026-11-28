@@ -13,10 +13,13 @@ import { WallBuildControls } from "@/modules/content/wall-build-controls";
 import { WALL_BUILD_SOURCE_ID } from "@/modules/content/wall-build-source";
 import { useWallBuild } from "@/modules/content/wall-build-store";
 import { useDepth } from "@/modules/depth-studio/depth-store";
-import type { FrameInput } from "@/preview/contract";
+import type { FrameInput, FrameSource } from "@/preview/contract";
 import { useApp } from "@/state/store";
 import { useMotion } from "@/state/motion-store";
 import { exportScreenBatch, planScreenBatch, type BatchProgress } from "./batch-export";
+import { useAurora } from "@/modules/content/aurora-store";
+import { useProjectMaskBitmaps } from "@/modules/content/mask-bitmaps";
+import { frozenSceneSource, hasActiveMask, readMask, readScenes, withMask } from "@/modules/content/scene-sources";
 import { CalibrationSourceControls } from "./calibration-controls";
 import { useCalibrationSource } from "./calibration-store";
 import { BUILD_TIME, buildCutWarning, DEFAULT_HOLD_SECONDS, durationProblem, EXPORT_SECONDS, exportSeconds, HOLD_SECONDS } from "./export-duration";
@@ -31,6 +34,8 @@ const CALIBRATION = "calibration-test-card";
 const DEPTH = "depth-scene";
 /** The "For" choice that exports every screen at once. Target ids are "master", output ids and `screen:<id>`. */
 const EVERY_SCREEN = "every-screen";
+/** The project's active scene, from Content: its base and per-screen sources, composed. */
+const SCENE = "active-scene";
 const exportSources = MODULE_SOURCES.filter((s) => (EXPORT_SOURCE_IDS as readonly string[]).includes(s.id));
 const sourceItems = exportSources.map((s) => ({ value: s.id, label: s.name }));
 const fpsItems = CONTENT_FPS.map((f) => ({ value: String(f), label: `${f} fps` }));
@@ -69,6 +74,21 @@ export default function OutputStudioPanel() {
   const depthConfig = useDepth((s) => s.config);
   const wallBuild = useWallBuild((s) => s.settings);
 
+  const scenes = project ? readScenes(project) : null;
+  const sceneName = scenes?.scenes.find((s) => s.id === scenes.active)?.name ?? null;
+  const mask = project ? readMask(project) : null;
+  const bitmaps = useProjectMaskBitmaps(project?.id, project?.content.canvases.map((c) => c.id) ?? []);
+  const maskAvailable = Boolean(mapping && mask && hasActiveMask(mapping, mask, bitmaps));
+  const [applyMask, setApplyMask] = useState(false);
+  const items = sceneName ? [...sourceItems, { value: SCENE, label: `Scene: ${sceneName}` }] : sourceItems;
+
+  // What the export draws: the chosen source or scene, with the mask only when asked for.
+  const exportSource = (m: Omit<FrameInput, "frame" | "fps">): Promise<FrameSource> =>
+    (sourceId === SCENE && scenes
+      ? frozenSceneSource(scenes, (id) => createExportSource(id, m), { aurora: useAurora.getState().settings }).then((s) => s ?? createExportSource(CALIBRATION, m))
+      : createExportSource(sourceId, m)
+    ).then((s) => (applyMask && maskAvailable && mapping && mask ? withMask(s, mapping, mask, bitmaps) : s));
+
   const targets = useMemo(() => (mapping ? videoTargets(mapping) : []), [mapping]);
   const exportable = targets.filter((t) => !t.problem);
   const blocked = targets.filter((t) => t.problem);
@@ -103,10 +123,11 @@ export default function OutputStudioPanel() {
   );
 
   const projectName = project?.meta.name ?? "";
-  const batch = useMemo(() => {
-    const id = exportSourceId(sourceId);
-    return everyScreen && mapping && id ? planScreenBatch(mapping, { projectName, sourceLabel: exportSourceLabel(id), fps, seconds }) : null;
-  }, [everyScreen, mapping, projectName, sourceId, fps, seconds]);
+  // File names say what was exported: the source or scene, and "-masked" when the mask was applied.
+  const sourceLabelId = exportSourceId(sourceId);
+  const baseLabel = sourceId === SCENE ? slugify(`scene-${sceneName ?? ""}`) : sourceLabelId ? exportSourceLabel(sourceLabelId) : null;
+  const fileLabel = baseLabel && `${baseLabel}${applyMask && maskAvailable ? "-masked" : ""}`;
+  const batch = everyScreen && mapping && fileLabel ? planScreenBatch(mapping, { projectName, sourceLabel: fileLabel, fps, seconds }) : null;
 
   // Frame 0 exactly as the export draws it: the same frozen source and the same 1:1 copy, shown scaled by CSS only.
   // For every screen at once it's the whole master frame that each file is cut from.
@@ -114,7 +135,7 @@ export default function OutputStudioPanel() {
     const canvas = canvasRef.current;
     if (!canvas || !master || (!target && !everyScreen)) return;
     let live = true;
-    createExportSource(sourceId, master)
+    exportSource(master)
       .then((source) => {
         if (!live) return;
         const { width, height } = target ?? master;
@@ -128,7 +149,8 @@ export default function OutputStudioPanel() {
     return () => {
       live = false;
     };
-  }, [sourceId, target, everyScreen, master, fps, calibrationMode, calibrationLogo, depthConfig, wallBuild]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- exportSource reads the values listed here.
+  }, [sourceId, target, everyScreen, master, fps, calibrationMode, calibrationLogo, depthConfig, wallBuild, applyMask, maskAvailable, mask, bitmaps, scenes?.active, sceneName]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -151,8 +173,7 @@ export default function OutputStudioPanel() {
         : "A bar sweeps across the master canvas and a marker runs around each screen's edge every 5 s, so the picture loops seamlessly. The frame counter and timecode count up and restart at 0 when the file loops.";
 
   async function start() {
-    const id = exportSourceId(sourceId);
-    if (!master || !project || !id || !canExport) return;
+    if (!master || !project || !fileLabel || !canExport) return;
     const controller = new AbortController();
     abortRef.current = controller;
     // At most a hundred updates per file: progress, not per-frame state.
@@ -161,7 +182,7 @@ export default function OutputStudioPanel() {
     setStatus({ kind: "exporting", done: 0, total: frames * (batch?.files.length ?? 1), batch: null });
     try {
       assertExportable(issues);
-      const source = await createExportSource(id, master);
+      const source = await exportSource(master);
       if (batch) {
         const blob = await exportScreenBatch({
           batch,
@@ -184,7 +205,7 @@ export default function OutputStudioPanel() {
           signal: controller.signal,
           onProgress: (done, total) => due(done) && setStatus({ kind: "exporting", done, total, batch: null }),
         });
-        const filename = `${slugify(project.meta.name)}-${exportSourceLabel(id)}-${slugify(target.label)}-${target.width}x${target.height}-${fps}fps-${seconds}s.mp4`;
+        const filename = `${slugify(project.meta.name)}-${fileLabel}-${slugify(target.label)}-${target.width}x${target.height}-${fps}fps-${seconds}s.mp4`;
         download(blob, filename);
         setStatus({ kind: "done", filename, bytes: blob.size, frames, width: target.width, height: target.height, fps });
       }
@@ -212,7 +233,13 @@ export default function OutputStudioPanel() {
       </main>
       <ScrollArea className="min-h-0 border-l border-border bg-panel">
         <Section title="Export MP4">
-          <SelectField label="Content" value={sourceId} items={sourceItems} onChange={setSourceId} disabled={exporting} />
+          <SelectField label="Content" value={sourceId} items={items} onChange={setSourceId} disabled={exporting} />
+          {maskAvailable && (
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" checked={applyMask} onChange={(e) => setApplyMask(e.target.checked)} disabled={exporting} data-testid="export-mask" />
+              Apply content mask: black outside the shape
+            </label>
+          )}
           {sourceId === CALIBRATION && (
             <div className="flex flex-wrap gap-2">
               <CalibrationSourceControls />
