@@ -11,59 +11,96 @@ import Capacitor
 final class ExternalDisplay {
     static let shared = ExternalDisplay()
     private(set) var window: UIWindow?
-    private let imageView = UIImageView()
+    /// A plain layer, not a UIImageView: `contentsScale` = the screen's scale and `contentsGravity` = top-left draw
+    /// the image without any resampling, whatever the screen's point scale is.
+    private let cardLayer = CALayer()
+    private var image: CGImage?
+    private var modeObserver: NSObjectProtocol?
     var onChange: ((_ status: [String: Any]) -> Void)?
 
     func attach(_ scene: UIWindowScene) {
+        let screen = scene.screen
+        // iOS shrinks external content by default to stay clear of a TV's overscan, which resamples every pixel.
+        // A test card must land 1:1, so overscan compensation is off.
+        screen.overscanCompensation = .none
         let window = UIWindow(windowScene: scene)
-        let root = UIViewController()
+        window.frame = screen.bounds
+        let root = ExternalDisplayViewController()
         root.view.backgroundColor = .black
-        imageView.layer.magnificationFilter = .nearest
-        imageView.layer.minificationFilter = .nearest
-        imageView.contentMode = .topLeft
-        imageView.clipsToBounds = true
-        root.view.addSubview(imageView)
+        cardLayer.magnificationFilter = .nearest
+        cardLayer.minificationFilter = .nearest
+        cardLayer.contentsGravity = .topLeft
+        cardLayer.masksToBounds = true
+        cardLayer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]
+        root.view.layer.addSublayer(cardLayer)
         window.rootViewController = root
         window.isHidden = false
         self.window = window
+        modeObserver = NotificationCenter.default.addObserver(forName: UIScreen.modeDidChangeNotification, object: screen, queue: .main) { [weak self] _ in
+            guard let self = self else { return }
+            self.window?.frame = screen.bounds
+            self.layout()
+            self.onChange?(self.status())
+        }
         layout()
         onChange?(status())
     }
 
     func detach() {
+        if let observer = modeObserver { NotificationCenter.default.removeObserver(observer) }
+        modeObserver = nil
+        cardLayer.removeFromSuperlayer()
         window?.isHidden = true
         window = nil
         onChange?(status())
     }
 
+    /// `widthPx` × `heightPx` is the screen's current mode in physical pixels: the size a card needs to fill it 1:1.
     func status() -> [String: Any] {
         guard let screen = window?.windowScene?.screen else { return ["connected": false] }
         let mode = screen.currentMode?.size ?? .zero
-        return [
+        var result: [String: Any] = [
             "connected": true,
             "widthPx": Int(mode.width),
             "heightPx": Int(mode.height),
             "scale": screen.scale,
             "maxFps": screen.maximumFramesPerSecond,
         ]
+        if let image = image {
+            result["imageWidthPx"] = image.width
+            result["imageHeightPx"] = image.height
+            result["fillsScreen"] = image.width == Int(mode.width) && image.height == Int(mode.height)
+        }
+        return result
     }
 
-    func show(_ image: UIImage?) {
-        imageView.image = image
+    func show(_ image: CGImage?) {
+        self.image = image
         layout()
     }
 
     private func layout() {
-        guard let window = window, let root = window.rootViewController else { return }
-        // Points = pixels / scale, so one image pixel lands on one screen pixel.
-        let scale = window.windowScene?.screen.scale ?? 1
-        if let image = imageView.image, let cg = image.cgImage {
-            imageView.frame = CGRect(x: 0, y: 0, width: CGFloat(cg.width) / scale, height: CGFloat(cg.height) / scale)
+        guard let window = window, let screen = window.windowScene?.screen else { return }
+        // One image pixel per screen pixel: the layer is sized in points = pixels / scale, its contents are drawn at
+        // the same scale, and it sits at the origin, so no edge falls between two screen pixels. A card smaller than
+        // the screen leaves black on the right and bottom; a larger one is cropped, never scaled.
+        let scale = screen.scale
+        cardLayer.contentsScale = scale
+        cardLayer.contents = image
+        if let image = image {
+            let size = CGSize(width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale)
+            let bounds = window.bounds.size
+            cardLayer.frame = CGRect(x: 0, y: 0, width: min(size.width, bounds.width), height: min(size.height, bounds.height))
         } else {
-            imageView.frame = .zero
+            cardLayer.frame = .zero
         }
-        root.view.setNeedsLayout()
     }
+}
+
+/// The external screen shows nothing but the card: no status bar, no home indicator.
+private final class ExternalDisplayViewController: UIViewController {
+    override var prefersStatusBarHidden: Bool { true }
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
 }
 
 class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -101,7 +138,7 @@ public class ExternalDisplayPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func show(_ call: CAPPluginCall) {
         guard let base64 = call.getString("data"), let data = Data(base64Encoded: base64),
-              let image = UIImage(data: data, scale: 1) else {
+              let image = UIImage(data: data, scale: 1)?.cgImage else {
             call.reject("No PNG data.")
             return
         }
@@ -111,10 +148,7 @@ public class ExternalDisplayPlugin: CAPPlugin, CAPBridgedPlugin {
                 return
             }
             ExternalDisplay.shared.show(image)
-            var result = ExternalDisplay.shared.status()
-            result["imageWidthPx"] = image.cgImage?.width ?? 0
-            result["imageHeightPx"] = image.cgImage?.height ?? 0
-            call.resolve(result)
+            call.resolve(ExternalDisplay.shared.status())
         }
     }
 
