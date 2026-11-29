@@ -39,6 +39,9 @@ export function ImportProjectInput({ inputRef }: { inputRef: React.RefObject<HTM
   );
 }
 
+/** 44 pt tap targets on a phone; desktop keeps the standard button size. */
+const START_BUTTON = "max-sm:h-11 max-sm:px-4";
+
 export function StartScreen() {
   const projects = useApp((s) => s.projects);
   const openProject = useApp((s) => s.openProject);
@@ -46,16 +49,16 @@ export function StartScreen() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   return (
-    <main className="flex h-full justify-center overflow-auto px-6 pt-[14vh] pb-10">
+    <main className="flex h-full justify-center overflow-auto px-4 pt-[14vh] pb-10 sm:px-6">
       <div className="w-full max-w-xl">
         <h1 className="text-2xl font-semibold tracking-tight">Pixel Lab</h1>
         <p className="mt-1 mb-6 text-muted-foreground">Map LED screens to exact pixels and prepare them for Resolume.</p>
-        <div className="mb-8 flex gap-2">
-          <Button onClick={() => openDialog("new-project")}>New project</Button>
-          <Button variant="outline" onClick={() => useGuidedLedOpen.getState().show(true)}>LED from a drawing</Button>
-          <Button variant="outline" onClick={() => useFastMapOpen.getState().show()}>Fast map</Button>
-          <Button variant="outline" onClick={() => window.location.assign(appRoute("pocket"))}>Pixel Pocket</Button>
-          <Button variant="outline" onClick={() => fileRef.current?.click()}>Import project file</Button>
+        <div className="mb-8 flex flex-wrap gap-2 sm:flex-nowrap">
+          <Button className={START_BUTTON} onClick={() => openDialog("new-project")}>New project</Button>
+          <Button variant="outline" className={START_BUTTON} onClick={() => useGuidedLedOpen.getState().show(true)}>LED from a drawing</Button>
+          <Button variant="outline" className={START_BUTTON} onClick={() => useFastMapOpen.getState().show()}>Fast map</Button>
+          <Button variant="outline" className={START_BUTTON} onClick={() => window.location.assign(appRoute("pocket"))}>Pixel Pocket</Button>
+          <Button variant="outline" className={START_BUTTON} onClick={() => fileRef.current?.click()}>Import project file</Button>
           <ImportProjectInput inputRef={fileRef} />
         </div>
         {projects.length > 0 && (

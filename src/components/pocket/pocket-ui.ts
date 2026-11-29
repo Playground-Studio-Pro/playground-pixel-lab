@@ -87,3 +87,17 @@ export function metres(um: number): string {
   const m = um / 1_000_000;
   return `${m.toFixed(m < 10 ? 2 : 1).replace(/\.?0+$/, "")} m`;
 }
+
+/**
+ * Where the Pocket root sits while the on-screen keyboard is open. iOS keeps the layout viewport full height and pans
+ * the visual viewport over it, so a `position: fixed` root slides up under the status bar. Pinning the root to the
+ * visual viewport keeps the header on screen and lets the root scroll the field into view instead.
+ *
+ * `keyboard` is true when the visible area has lost more than a quarter of the layout height: the keyboard, not the
+ * browser's own bars, is taking the space.
+ */
+export function visualViewportBox(vv: { readonly height: number; readonly offsetTop: number }, layoutHeight: number): { top: number; height: number; keyboard: boolean } {
+  const height = Math.max(0, Math.min(vv.height, layoutHeight));
+  const top = Math.max(0, Math.min(vv.offsetTop, layoutHeight - height));
+  return { top, height, keyboard: layoutHeight > 0 && height < layoutHeight * 0.75 };
+}

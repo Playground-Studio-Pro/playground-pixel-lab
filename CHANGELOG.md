@@ -45,6 +45,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The pr
 - Session state moved from `.claude/SESSION.md` to a tracked `SESSION.md`.
 
 ### Fixed
+- Phone layout at 375 pt (iPhone SE) and 320 pt: the Pixel Lab start screen no longer scrolls sideways (its buttons wrap below 640 px, 44 pt tall). In Pixel Pocket the header sticks to the top and the root follows the visual viewport, so the iOS keyboard can't push back/close under the status bar; the forward button stops sticking while typing; Columns and Rows stack below 360 pt; long screen names stay inside the Review stage sketch. Desktop layout unchanged.
 - Resolume package: the slice values to type are now the slice's centre, as Arena's X and Y fields mean (checked in Arena 7.28.1, macOS). Earlier packages listed top-left corners there, which put every slice half its size off; those are now apart, for reference. Slices with an odd size have .5 centres and a warning. `slices.csv` columns renamed.
 - Desktop: closing an output no longer leaves macOS's menu bar and Dock hidden while Pixel Lab is in front.
 - Desktop: after an output closes, its monitor can be opened again; the panel no longer says another output is already on it.
