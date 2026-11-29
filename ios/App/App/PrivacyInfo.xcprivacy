@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Pixel Pocket privacy manifest (docs/integrations/IOS.md, TestFlight checklist).
+  The app collects nothing, does no tracking, has no accounts or analytics, and makes no network requests of its own:
+  projects stay on the device (WKWebView IndexedDB), and exports leave only through the iOS share sheet when the user
+  chooses. The app's own Swift code calls no required-reason API. Capacitor ships its own manifest inside its framework.
+  Update this file if analytics, crash reporting, accounts or a cloud sync are ever added.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array/>
+</dict>
+</plist>

@@ -24,7 +24,7 @@ final class ExternalDisplay {
         // A test card must land 1:1, so overscan compensation is off.
         screen.overscanCompensation = .none
         let window = UIWindow(windowScene: scene)
-        window.frame = screen.bounds
+        window.frame = scene.coordinateSpace.bounds
         let root = ExternalDisplayViewController()
         root.view.backgroundColor = .black
         cardLayer.magnificationFilter = .nearest
@@ -37,10 +37,7 @@ final class ExternalDisplay {
         window.isHidden = false
         self.window = window
         modeObserver = NotificationCenter.default.addObserver(forName: UIScreen.modeDidChangeNotification, object: screen, queue: .main) { [weak self] _ in
-            guard let self = self else { return }
-            self.window?.frame = screen.bounds
-            self.layout()
-            self.onChange?(self.status())
+            self?.sceneGeometryChanged()
         }
         layout()
         onChange?(status())
@@ -55,23 +52,41 @@ final class ExternalDisplay {
         onChange?(status())
     }
 
-    /// `widthPx` × `heightPx` is the screen's current mode in physical pixels: the size a card needs to fill it 1:1.
+    /// `widthPx` × `heightPx` is the external scene's size in physical pixels: the size a card needs to fill it 1:1.
+    /// It comes from the scene's bounds × scale, which is what is actually drawn. `UIScreen.currentMode` can stay on
+    /// an earlier mode after the display renegotiates (seen on the iOS 27.2 simulator: 720×480 reported while the
+    /// scene was 1920×1080), so it is only reported as `modeWidthPx` × `modeHeightPx` for diagnosis.
     func status() -> [String: Any] {
-        guard let screen = window?.windowScene?.screen else { return ["connected": false] }
+        guard let window = window, let scene = window.windowScene else { return ["connected": false] }
+        let screen = scene.screen
+        let scale = screen.scale
+        let bounds = scene.coordinateSpace.bounds
+        let width = Int((bounds.width * scale).rounded())
+        let height = Int((bounds.height * scale).rounded())
         let mode = screen.currentMode?.size ?? .zero
         var result: [String: Any] = [
             "connected": true,
-            "widthPx": Int(mode.width),
-            "heightPx": Int(mode.height),
-            "scale": screen.scale,
+            "widthPx": width,
+            "heightPx": height,
+            "scale": scale,
             "maxFps": screen.maximumFramesPerSecond,
+            "modeWidthPx": Int(mode.width),
+            "modeHeightPx": Int(mode.height),
         ]
         if let image = image {
             result["imageWidthPx"] = image.width
             result["imageHeightPx"] = image.height
-            result["fillsScreen"] = image.width == Int(mode.width) && image.height == Int(mode.height)
+            result["fillsScreen"] = image.width == width && image.height == height
         }
         return result
+    }
+
+    /// The display switched modes without reconnecting: resize the window, redraw, tell the page.
+    func sceneGeometryChanged() {
+        guard let window = window, let scene = window.windowScene else { return }
+        window.frame = scene.coordinateSpace.bounds
+        layout()
+        onChange?(status())
     }
 
     func show(_ image: CGImage?) {
@@ -107,6 +122,12 @@ class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
         ExternalDisplay.shared.attach(windowScene)
+    }
+
+    func windowScene(_ windowScene: UIWindowScene, didUpdate previousCoordinateSpace: UICoordinateSpace,
+                     interfaceOrientation previousInterfaceOrientation: UIInterfaceOrientation,
+                     traitCollection previousTraitCollection: UITraitCollection) {
+        ExternalDisplay.shared.sceneGeometryChanged()
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {
