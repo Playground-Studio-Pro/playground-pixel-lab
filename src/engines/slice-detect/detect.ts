@@ -219,6 +219,31 @@ export function detectSlices(image: RgbaImage, options: Partial<DetectOptions> =
     patches.push(p);
   }
 
+  // 3b. A label: a big patch whose bounds are ringed entirely by one other big patch, and small enough to be a hole
+  //     of it. It belongs to that screen (counted as holes), not a screen of its own.
+  const enclosedBy = (p: Patch): number | null => {
+    if (p.x0 === 0 || p.y0 === 0 || p.x1 === W - 1 || p.y1 === H - 1) return null;
+    let outer: number | null = null;
+    const check = (i: number) => {
+      const c = comp[i];
+      if (c < 0 || !patches[c].big) return rgb[i] !== BACKGROUND; // noise next to a label is fine, background isn't
+      if (outer === null) outer = c;
+      return c === outer;
+    };
+    for (let x = p.x0 - 1; x <= p.x1 + 1; x++) if (!check((p.y0 - 1) * W + x) || !check((p.y1 + 1) * W + x)) return null;
+    for (let y = p.y0; y <= p.y1; y++) if (!check(y * W + p.x0 - 1) || !check(y * W + p.x1 + 1)) return null;
+    return outer;
+  };
+  const labels = patches.flatMap((p, id) => {
+    if (!p.big) return [];
+    const outer = enclosedBy(p);
+    if (outer === null) return [];
+    const o2 = patches[outer];
+    const outerArea = (o2.x1 - o2.x0 + 1) * (o2.y1 - o2.y0 + 1);
+    return (p.x1 - p.x0 + 1) * (p.y1 - p.y0 + 1) <= o.maxHoleFraction * outerArea ? [id] : [];
+  });
+  for (const id of labels) patches[id].big = false;
+
   // 4. Each big patch is a rectangle, or ambiguous.
   const isScreenPixel = (i: number) => comp[i] >= 0 && patches[comp[i]].big;
   const isNoisePixel = (i: number) => rgb[i] !== BACKGROUND && !isScreenPixel(i);

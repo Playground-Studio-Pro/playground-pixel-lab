@@ -122,6 +122,25 @@ describe("detectSlices", () => {
     expect(d.rects[0].holes).toBe(50);
   });
 
+  it("treats a large label inside a screen as part of it, not a screen of its own", () => {
+    const c = canvas(600, 400);
+    c.fill(0, 0, 512, 384, RED);
+    c.fill(40, 40, 60, 12, WHITE); // 720 px: big enough to be a patch, small next to the screen
+    const d = detectSlices(c.image());
+    expect(d.rects.map(bounds)).toEqual([[0, 0, 512, 384]]);
+    expect(d.rects[0].holes).toBe(720);
+    expect(d.ambiguous).toEqual([]);
+  });
+
+  it("keeps a large screen drawn inside another as an overlap, not a label", () => {
+    const c = canvas(300, 300);
+    c.fill(0, 0, 300, 300, RED);
+    c.fill(100, 100, 100, 100, GREEN); // 11 % of the outer: too big for a label
+    const d = detectSlices(c.image());
+    expect(d.rects.map(bounds)).toEqual([[100, 100, 100, 100]]);
+    expect(d.ambiguous.map((a) => a.reason)).toEqual(["overlap"]);
+  });
+
   it("treats a dead pixel inside a screen as a hole", () => {
     const c = canvas(50, 50);
     c.fill(0, 0, 50, 50, GREEN);
