@@ -10,6 +10,24 @@ import Capacitor
 ///   (Save Image / Save Video to Photos, Files, AirDrop).
 /// - `ExternalDisplay`: shows a PNG at one image pixel per screen pixel on an HDMI or AirPlay second screen.
 class PocketBridgeViewController: CAPBridgeViewController {
+    /// iOS 27's `UISceneAccessoryRegistration`, kept alive for the app's lifetime (typed loosely: iOS 15 deployment).
+    private var externalDisplayAccessory: AnyObject?
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        // Since iOS 27 the system gives an app the external display's non-interactive scene only when a view
+        // controller registers it as a scene accessory; the Info.plist scene configuration alone is no longer enough
+        // (seen on the iOS 27.2 simulator: SpringBoard registered Pocket as a host but never connected the scene).
+        // iOS 15 to 26 keep using the Info.plist route and AppDelegate.
+        if #available(iOS 27.0, *) {
+            let configuration = UISceneConfiguration(name: "External Display", sessionRole: .windowExternalDisplayNonInteractive)
+            configuration.delegateClass = ExternalDisplaySceneDelegate.self
+            let registration = registerSceneAccessory(.externalNonInteractive(sceneConfiguration: configuration))
+            registration.isEnabled = true
+            externalDisplayAccessory = registration
+        }
+    }
+
     override func router() -> Router {
         return StaticExportRouter()
     }

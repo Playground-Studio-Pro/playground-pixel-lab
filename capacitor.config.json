@@ -2,6 +2,9 @@
   "appId": "com.playgroundstudio.pixelpocket",
   "appName": "Pixel Pocket",
   "webDir": "ios-web",
+  "server": {
+    "appStartPath": "/pocket"
+  },
   "ios": {
     "contentInset": "never",
     "backgroundColor": "#000000",
