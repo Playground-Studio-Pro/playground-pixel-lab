@@ -2,8 +2,8 @@
  * The free tier's "Pixel Pocket" mark on exported PNG and MP4. Pure layout: where the mark goes, in whole pixels
  * of the image it is drawn on. Drawing it is `modules/content/watermark-draw.ts`.
  *
- * The mark sits in the bottom-right corner of the largest screen in the image, never in a black gap between
- * walls, small enough to leave the test card readable: its text is about 3.5% of that screen's shorter side,
+ * The mark sits in the bottom-right corner of the largest screen in the image (between equal screens, the
+ * rightmost), never in a black gap between walls, small enough to leave the test card readable: its text is about 3.5% of that screen's shorter side,
  * between 10 and 40 px tall.
  */
 
@@ -45,7 +45,12 @@ export function watermarkLayout(width: number, height: number, rects: readonly W
       return { x, y, width: Math.min(width, r.x + r.width) - x, height: Math.min(height, r.y + r.height) - y };
     })
     .filter((r) => r.width > 0 && r.height > 0);
-  const screen = (clipped.length ? clipped : [{ x: 0, y: 0, width, height }]).reduce((a, b) => (b.width * b.height > a.width * a.height ? b : a));
+  // Largest screen; between equal ones, the one furthest right then lowest, so the mark sits at the wall's outer corner.
+  const later = (a: WatermarkRect, b: WatermarkRect) => b.x + b.width > a.x + a.width || (b.x + b.width === a.x + a.width && b.y + b.height > a.y + a.height);
+  const screen = (clipped.length ? clipped : [{ x: 0, y: 0, width, height }]).reduce((a, b) => {
+    const [sa, sb] = [a.width * a.height, b.width * b.height];
+    return sb > sa || (sb === sa && later(a, b)) ? b : a;
+  });
   const short = Math.min(screen.width, screen.height);
   const size = Math.min(WATERMARK_MAX_SIZE, Math.max(WATERMARK_MIN_SIZE, Math.round(short * WATERMARK_TEXT_SHARE)));
   const tw = Math.ceil(textWidth ? textWidth(size) : size * WATERMARK_TEXT_EM);

@@ -184,6 +184,14 @@ describe("free-tier watermark", () => {
     expect(watermarkLayout(40, 20, [])).toBeNull();
   });
 
+  it("picks the rightmost of equal screens, so it sits at the wall's outer corner", () => {
+    const layout = watermarkLayout(3072, 768, [
+      { x: 0, y: 0, width: 1536, height: 768 },
+      { x: 1536, y: 0, width: 1536, height: 768 },
+    ])!;
+    expect(layout.plate.x).toBeGreaterThan(1536);
+  });
+
   it("uses the measured text width when given", () => {
     const layout = watermarkLayout(1920, 1080, [], () => 100)!;
     expect(layout.plate.width).toBe(100 + 2 * Math.round(layout.size * 0.6));
