@@ -90,7 +90,7 @@ describe("content spec PDF", () => {
     expect(pdf.text).toContain("30 fps");
     expect(pdf.text).toContain("H.264");
     for (const f of file.sheet.files) expect(pdf.text).toContain(f.filename);
-    expect(pdf.text).toContain(`${mapping.master.width} × ${mapping.master.height} px`);
+    expect(pdf.text).toContain(`${mapping.master.width.toLocaleString("en-US")} × ${mapping.master.height.toLocaleString("en-US")} px`);
   });
 
   it("flows a large project onto more pages, with the page count on each", async () => {
