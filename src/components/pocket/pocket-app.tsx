@@ -1,7 +1,7 @@
 "use client";
 
 import { appRoute } from "@/lib/app-routes";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, ArrowRight, ChevronRight, Plus, X } from "lucide-react";
 import { useCabinetOptions } from "@/components/workspace/cabinet-options";
 import { GUIDED_MODULE_ID, parseGuidedRecord } from "@/engines/guided-led";
@@ -9,7 +9,7 @@ import { readModuleData } from "@/modules/module-data";
 import { useApp } from "@/state/store";
 import { Card, Glow, Headline, Note, Pill, Progress, ThemeSwitch } from "./parts";
 import { screensFromRecord } from "./pocket-plan";
-import { POCKET_STEPS, resolveTheme, stepIndex, type StepId, type ThemePref } from "./pocket-ui";
+import { POCKET_STEPS, resolveTheme, stepIndex, visualViewportBox, type StepId, type ThemePref } from "./pocket-ui";
 import { readTheme, usePocket, writeTheme } from "./session";
 import { DrawingStep, ReviewStep, SetupStep } from "./steps";
 import { ResultStep } from "./result";
@@ -36,17 +36,49 @@ function useTheme(): { pref: ThemePref; resolved: "dark" | "light"; setPref(p: T
   };
 }
 
+/**
+ * Keeps the Pocket root on the visible part of the screen while the keyboard is open, and marks the root once it has
+ * scrolled so the sticky header can take a backdrop. Writes to the DOM directly: no React state per scroll frame.
+ */
+function useViewportFit(root: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = root.current;
+    const vv = window.visualViewport;
+    if (!el) return;
+    const fit = () => {
+      if (!vv) return;
+      const box = visualViewportBox(vv, window.innerHeight);
+      el.style.setProperty("--pocket-vv-top", `${box.top}px`);
+      el.style.setProperty("--pocket-vv-height", `${box.height}px`);
+      el.toggleAttribute("data-keyboard", box.keyboard);
+    };
+    const scrolled = () => el.toggleAttribute("data-scrolled", el.scrollTop > 4);
+    fit();
+    scrolled();
+    vv?.addEventListener("resize", fit);
+    vv?.addEventListener("scroll", fit);
+    el.addEventListener("scroll", scrolled, { passive: true });
+    return () => {
+      vv?.removeEventListener("resize", fit);
+      vv?.removeEventListener("scroll", fit);
+      el.removeEventListener("scroll", scrolled);
+    };
+  }, [root]);
+}
+
 export function PocketApp() {
   const status = useApp((s) => s.status);
   const startupError = useApp((s) => s.startupError);
   const view = usePocket((s) => s.view);
   const accent = usePocket((s) => s.accent);
   const theme = useTheme();
+  const root = useRef<HTMLDivElement>(null);
+  useViewportFit(root);
 
   useEffect(() => void useApp.getState().init(), []);
 
   return (
-    <div className="pocket" data-theme={theme.resolved} data-testid="pixel-pocket">
+    <div ref={root} className="pocket" data-theme={theme.resolved} data-testid="pixel-pocket">
       <Glow accent={accent} calm={view === "flow"} />
       <div className="relative z-10 flex min-h-full flex-col">
         {status === "failed" ? (
@@ -70,12 +102,16 @@ export function PocketApp() {
   );
 }
 
-function TopBar({ left, right }: { left?: React.ReactNode; right?: React.ReactNode }) {
+/** Sticks to the top on a phone, so back and close stay under the thumb while the keyboard is open. */
+function TopBar({ left, right, children }: { left?: React.ReactNode; right?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <header className="pocket-safe pocket-safe-top mx-auto flex min-h-14 w-full max-w-5xl items-center justify-between gap-2">
-      <div className="flex min-w-0 items-center gap-2">{left}</div>
-      <div className="flex shrink-0 items-center gap-2">{right}</div>
-    </header>
+    <div className="pocket-topbar sticky top-0 z-20 lg:static">
+      <header className="pocket-safe pocket-safe-top mx-auto flex min-h-14 w-full max-w-5xl items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">{left}</div>
+        <div className="flex shrink-0 items-center gap-2">{right}</div>
+      </header>
+      {children}
+    </div>
   );
 }
 
@@ -248,11 +284,12 @@ function Flow() {
             </button>
           </>
         }
-      />
-      <div className="pocket-safe mx-auto w-full max-w-5xl">
-        <Progress current={index} />
-      </div>
-      <main className="pocket-safe pocket-safe-bottom mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 pt-6 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-16 lg:pt-14">
+      >
+        <div className="pocket-safe mx-auto w-full max-w-5xl pb-2 lg:pb-0">
+          <Progress current={index} />
+        </div>
+      </TopBar>
+      <main className="pocket-safe pocket-safe-bottom mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 pt-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-16 lg:pt-14">
         <div className="lg:sticky lg:top-6">
           <Headline lines={POCKET_STEPS[index].title} />
         </div>

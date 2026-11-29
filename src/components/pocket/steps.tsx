@@ -16,7 +16,7 @@ import { usePocket, type PocketDrawing } from "./session";
 /** Sends the operator forward. Sticks to the bottom on a phone so the next step is always under the thumb. */
 function Next({ label, disabled, onClick, hint }: { label: string; disabled?: boolean; onClick(): void; hint?: string | null }) {
   return (
-    <div className="sticky bottom-0 -mx-4 mt-auto flex flex-col gap-2 bg-gradient-to-t from-[var(--p-bg)] via-[var(--p-bg)]/85 to-transparent px-4 pt-6 pb-[max(16px,env(safe-area-inset-bottom))] lg:static lg:mx-0 lg:bg-none lg:px-0 lg:pt-2">
+    <div className="pocket-next sticky bottom-0 -mx-4 mt-auto flex flex-col gap-2 bg-gradient-to-t from-[var(--p-bg)] via-[var(--p-bg)]/85 to-transparent px-4 pt-6 pb-[max(16px,env(safe-area-inset-bottom))] lg:static lg:mx-0 lg:bg-none lg:px-0 lg:pt-2">
       {hint && <Note tone="warn">{hint}</Note>}
       <Pill solid className="w-full lg:w-auto lg:self-start" disabled={disabled} onClick={onClick}>
         {label}
@@ -158,9 +158,10 @@ function ScreenCard({ screen, cabinet, index, removable }: { screen: PocketScree
           </button>
         )}
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-1">
+      {/* Side by side from 360 pt; stacked on narrower phones so three-digit counts keep room to show. */}
+      <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] min-[360px]:items-end min-[360px]:gap-1">
         <Stepper label="Columns" value={screen.columns} max={MAX_CABINETS_PER_SIDE} onChange={(v) => update({ columns: v })} />
-        <span className="pocket-muted pb-2.5 text-base" aria-hidden="true">×</span>
+        <span className="pocket-muted hidden pb-2.5 text-base min-[360px]:block" aria-hidden="true">×</span>
         <Stepper label="Rows" value={screen.rows} max={MAX_CABINETS_PER_SIDE} onChange={(v) => update({ rows: v })} />
       </div>
       <p className="pocket-muted text-sm tabular-nums">
@@ -237,7 +238,8 @@ function StageSketch({ screens, cabinet }: { screens: readonly PocketScreen[]; c
       {boxes.map((b) => (
         <g key={b.key}>
           <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={width * 0.004} strokeWidth={width * 0.003} style={{ fill: "color-mix(in srgb, var(--p-accent) 28%, transparent)", stroke: "var(--p-line-strong)" }} />
-          <text x={b.x + b.w / 2} y={b.y + b.h / 2} textAnchor="middle" dominantBaseline="central" fontSize={Math.min(b.h * 0.2, b.w * 0.13)} fontWeight={600} style={{ fill: "var(--p-fg)" }}>
+          {/* Long names shrink to fit their box: a glyph averages about 0.6 em wide. */}
+          <text x={b.x + b.w / 2} y={b.y + b.h / 2} textAnchor="middle" dominantBaseline="central" fontSize={Math.min(b.h * 0.2, b.w * 0.13, (b.w * 0.86) / (Math.max(1, b.name.length) * 0.6))} fontWeight={600} style={{ fill: "var(--p-fg)" }}>
             {b.name}
           </text>
         </g>
