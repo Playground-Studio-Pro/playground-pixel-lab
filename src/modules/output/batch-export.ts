@@ -1,6 +1,7 @@
 import type { ContentFps } from "@/domain/motion";
 import type { ResolvedMapping, UnresolvedScreen } from "@/engines/mapping";
 import { videoTargets, type VideoTarget } from "@/engines/video-targets";
+import { distinctScreenSlugs } from "@/engines/output/content-spec";
 import { slugify } from "@/exports/gate";
 import type { FrameInput, FrameSource } from "@/preview/contract";
 import { StoredZip, ZipTooLargeError } from "./stored-zip";
@@ -52,17 +53,7 @@ const screenReason = (problem: string) => problem.replace(" Export each output o
 const part = (name: string) => slugify(name).slice(0, 60).replace(/-+$/, "");
 
 /** One distinct slug per name. A name that is alone with its slug keeps it, whatever comes before it. */
-export function distinctSlugs(names: readonly string[]): string[] {
-  const slugs = names.map(part);
-  const taken = new Set(slugs);
-  const used = new Set<string>();
-  return slugs.map((slug) => {
-    let candidate = slug;
-    for (let n = 2; used.has(candidate) || (candidate !== slug && taken.has(candidate)); n++) candidate = `${slug}-${n}`;
-    used.add(candidate);
-    return candidate;
-  });
-}
+export const distinctSlugs = distinctScreenSlugs;
 
 export function planScreenBatch(mapping: ResolvedMapping, options: { projectName: string; sourceLabel: string; fps: ContentFps; seconds: number }): ScreenBatch {
   const { projectName, sourceLabel, fps, seconds } = options;

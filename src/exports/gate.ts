@@ -1,3 +1,4 @@
+import { slug } from "@/engines/output/content-spec";
 import { hasErrors, type ValidationIssue } from "@/engines/validation";
 
 export class ExportBlockedError extends Error {
@@ -13,12 +14,5 @@ export function assertExportable(issues: readonly ValidationIssue[]): void {
   if (hasErrors(issues)) throw new ExportBlockedError(issues);
 }
 
-export function slugify(name: string): string {
-  const slug = name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return slug || "untitled";
-}
+/** Lowercase ASCII words joined by "-", for file names. Shared with the content spec sheet's file names. */
+export const slugify = slug;
