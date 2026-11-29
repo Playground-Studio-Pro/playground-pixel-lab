@@ -69,11 +69,11 @@ export class SheetWriter {
 
   heading(text: string) {
     this.ensure(40);
-    this.y += 14;
-    this.page.text(MARGIN, this.y, text, { size: 11, bold: true, color: INK });
-    this.y += 6;
+    this.y += 13;
+    this.page.text(MARGIN, this.y, text, { size: 10.5, bold: true, color: INK });
+    this.y += 5;
     this.page.line(MARGIN, this.y, MARGIN + this.width, this.y, RULE, 0.75);
-    this.y += 8;
+    this.y += 6;
   }
 
   paragraph(text: string, opts: { size?: number; color?: Rgb; bold?: boolean; indent?: number } = {}) {
@@ -89,23 +89,23 @@ export class SheetWriter {
 
   /** Label/value pairs in one row of boxes, for the key facts at the top of a sheet. */
   facts(items: readonly (readonly [string, string])[]) {
-    const h = 34;
+    const h = 30;
     this.ensure(h + 4);
     const gap = 6;
     const w = (this.width - gap * (items.length - 1)) / items.length;
     items.forEach(([label, value], i) => {
       const x = MARGIN + i * (w + gap);
       this.page.rect(x, this.y, w, h, { fill: BAND });
-      this.page.text(x + 8, this.y + 12, fitText(label.toUpperCase(), w - 16, { size: 6.5, bold: true }), { size: 6.5, bold: true, color: MUTED });
-      this.page.text(x + 8, this.y + 26, fitText(value, w - 16, { size: 10.5, bold: true }), { size: 10.5, bold: true, color: INK });
+      this.page.text(x + 8, this.y + 11, fitText(label.toUpperCase(), w - 16, { size: 6.5, bold: true }), { size: 6.5, bold: true, color: MUTED });
+      this.page.text(x + 8, this.y + 23, fitText(value, w - 16, { size: 10.5, bold: true }), { size: 10.5, bold: true, color: INK });
     });
     this.y += h + 4;
   }
 
   /** A table that repeats its header on each new page. Cells are cut with "…" to their column. */
   table(columns: readonly Column[], rows: readonly (readonly string[])[], opts: { size?: number; rowColors?: readonly (Rgb | null)[] } = {}) {
-    const size = opts.size ?? 8;
-    const rowH = size + 6.5;
+    const size = opts.size ?? 7.5;
+    const rowH = size + 6;
     const total = columns.reduce((n, c) => n + c.width, 0);
     const widths = columns.map((c) => (c.width / total) * this.width);
     const xs = widths.map((_, i) => MARGIN + widths.slice(0, i).reduce((a, b) => a + b, 0));

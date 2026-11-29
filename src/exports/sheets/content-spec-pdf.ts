@@ -50,7 +50,7 @@ export function renderContentSpecPdf(sheet: ContentSpecSheet): Uint8Array {
   page.text(MARGIN, w.y + 10, "CONTENT SPEC", { size: 8, bold: true, color: MUTED });
   page.text(MARGIN, w.y + 32, fitText(sheet.projectName, w.width - 200, { size: 20, bold: true }), { size: 20, bold: true, color: INK });
   const meta = [sheet.client && `Client: ${sheet.client}`, sheet.venue && `Venue: ${sheet.venue}`, `Revision ${sheet.revision}`, `Generated ${sheet.generatedAt.replace("T", " ").slice(0, 16)} UTC`].filter(Boolean).join("  ·  ");
-  page.text(MARGIN + w.width, w.y + 32, fitText(meta, 320, { size: 8 }), { size: 8, color: MUTED, align: "right" });
+  page.text(MARGIN + w.width, w.y + 32, fitText(meta, 440, { size: 8 }), { size: 8, color: MUTED, align: "right" });
   w.y += 46;
 
   const cabinets = sheet.screens.reduce((a, s) => a + s.cabinetCount, 0);
@@ -97,7 +97,7 @@ export function renderContentSpecPdf(sheet: ContentSpecSheet): Uint8Array {
   const perRow = Math.min(3, frames.length);
   const gap = 14;
   const cellW = (w.width - gap * (perRow - 1)) / perRow;
-  const cellH = 150;
+  const cellH = 90;
   for (let i = 0; i < frames.length; i += perRow) {
     w.ensure(cellH + 8);
     frames.slice(i, i + perRow).forEach((f, k) => diagram(w, MARGIN + k * (cellW + gap), w.y, cellW, cellH, f.title, f.size, f.boxes));
@@ -121,8 +121,8 @@ export function renderContentSpecPdf(sheet: ContentSpecSheet): Uint8Array {
   );
 
   w.heading("Files to deliver");
-  w.paragraph(`${sheet.codec}. ${sheet.codecLimits} Name: ${sheet.filePattern}. Replace CONTENT with a short name for the content and N with its length in seconds.`, { color: MUTED });
-  w.gap(4);
+  w.paragraph(`${sheet.codec}. ${sheet.codecLimits} In each name, CONTENT is a short name for the content and N its length in seconds.`, { color: MUTED });
+  w.gap(2);
   w.table(
     [
       { header: "For", width: 20 },
@@ -133,8 +133,8 @@ export function renderContentSpecPdf(sheet: ContentSpecSheet): Uint8Array {
     sheet.files.map((f) => [f.target, `${f.width} × ${f.height}`, f.filename, f.problem ?? ""]),
   );
 
-  w.heading("Notes");
-  for (const note of sheet.notes) w.paragraph(`•  ${note}`);
+  w.gap(4);
+  w.paragraph(sheet.notes.join(" "), { size: 7.5, color: MUTED });
   return w.finish();
 }
 

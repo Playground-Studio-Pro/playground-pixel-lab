@@ -10,7 +10,7 @@ const AT = "2026-11-28T10:00:00.000Z";
 
 async function readPdf(bytes: Uint8Array) {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const doc = await pdfjs.getDocument({ data: bytes.slice(), useSystemFonts: false, isEvalSupported: false, verbosity: 0 }).promise;
+  const doc = await pdfjs.getDocument({ data: bytes.slice(), useSystemFonts: false, verbosity: 0 }).promise;
   const pages: string[] = [];
   for (let i = 1; i <= doc.numPages; i++) {
     const content = await (await doc.getPage(i)).getTextContent();
@@ -80,8 +80,7 @@ describe("content spec PDF", () => {
     expect(file.filename).toBe("test-show-content-spec-30fps.pdf");
     checkXref(file.bytes);
     const pdf = await readPdf(file.bytes);
-    // TODO: aim for one page; today the three-screen project runs to two.
-    expect(pdf.numPages).toBeLessThanOrEqual(2);
+    expect(pdf.numPages).toBe(1);
     for (const s of file.sheet.screens) {
       expect(pdf.text).toContain(s.name);
       expect(pdf.text).toContain(`${s.widthPx} × ${s.heightPx}`);

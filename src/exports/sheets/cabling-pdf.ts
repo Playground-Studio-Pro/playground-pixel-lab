@@ -6,7 +6,7 @@ import { INK, MARGIN, MUTED, RULE, SheetWriter, tint, WARN } from "./layout";
 const n = (v: number) => v.toLocaleString("en-US");
 /** Milli-units to units with integer arithmetic: 190 000 mW to "190", 826 087 mA… to "826.087". */
 const milli = (v: number | null, unit: string) => (v === null ? "unknown" : `${formatMm(v)} ${unit}`);
-const PATH = { columns: "by columns", rows: "by rows" } as const;
+const PATH = { columns: "Columns", rows: "Rows" } as const;
 
 /** Port colours, cycled. Chosen to stay apart in print and for common colour-vision deficiencies. */
 const PORT_COLORS: readonly Rgb[] = [
@@ -76,7 +76,7 @@ export function renderCablingPdf(sheet: CablingSheet): Uint8Array {
 
   w.facts([
     ["Port capacity", `${n(sheet.capacity.pixelsPerPort)} px · ${sheet.capacity.basis}`],
-    ["Cable path", `${PATH[sheet.path]}, from ${sheet.start}`],
+    ["Cable path", `${PATH[sheet.path]}, ${sheet.start}`],
     ["Circuit", `${sheet.volts} V · ${sheet.circuitAmps} A · ${sheet.loadingPercent} %`],
     ["Ports", `${sheet.totals.ports} for ${n(sheet.totals.cabinets)} cabinets`],
     ["Power max / typical", `${milli(sheet.totals.maxPowerMw, "W")} / ${milli(sheet.totals.typicalPowerMw, "W")}`],

@@ -10,7 +10,7 @@ import { renderContentSpecPdf } from "./content-spec-pdf";
  * Pocket result screen later. Pure: no DOM, no clock (`generatedAt` is passed in). Saving the bytes is the caller's.
  */
 
-export interface SheetFile<S> {
+export interface SheetFile<S = unknown> {
   readonly sheet: S;
   readonly bytes: Uint8Array;
   readonly filename: string;

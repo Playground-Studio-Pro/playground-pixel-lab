@@ -130,6 +130,7 @@ export function buildContentSpec(project: Project, mapping: ResolvedMapping, opt
 
   const screens: SpecScreen[] = mapping.screens.map((s) => ({
     name: s.name,
+    color: s.color,
     cabinetName: s.cabinet.name,
     columns: s.columns,
     rows: s.rows,

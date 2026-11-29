@@ -26,6 +26,7 @@ import { useCalibrationSource } from "./calibration-store";
 import { BUILD_TIME, buildCutWarning, DEFAULT_HOLD_SECONDS, durationProblem, EXPORT_SECONDS, exportSeconds, HOLD_SECONDS } from "./export-duration";
 import { createExportSource, EXPORT_SOURCE_IDS, exportSourceForPreview, exportSourceId, exportSourceLabel, PATTERN_SOURCES, patternLoopNote } from "./export-sources";
 import { OutputControls } from "./output-controls";
+import { SheetControls } from "./sheet-controls";
 import { PIXEL_GRID_SOURCE_ID } from "./pixel-grid-source";
 import { MAX_ZIP_BYTES } from "./stored-zip";
 import { targetSource } from "./target-source";
@@ -338,6 +339,7 @@ export default function OutputStudioPanel() {
             )}
           </Section>
         )}
+        <SheetControls project={project} mapping={mapping} fps={fps} />
         <OutputControls sourceId={OUTPUT_SOURCE_IDS.find((id) => id === sourceId) ?? null} fps={fps} />
         {blocked.length > 0 && (
           <Section title="Not available as H.264">
