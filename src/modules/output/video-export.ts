@@ -63,7 +63,10 @@ export async function exportMp4(options: VideoExportOptions): Promise<Blob> {
           parts.push(new Blob([mp4Header(options, avcc) as Uint8Array<ArrayBuffer>]));
           header = true;
         }
-        if (chunk.timestamp !== Math.round(count * 1_000_000 / fps)) throw new Error('Encoder reordered or dropped a frame.');
+        // WebKit (Safari, iOS WKWebView) hands timestamps back through its own time base and can be 1 µs off
+        // (4033332 for 4033333, seen on iOS 27.2). The file's timing comes from `count`, not from this value, so a
+        // drift under half a frame is accepted; a reordered or dropped frame is off by a whole frame or more.
+        if (Math.abs(chunk.timestamp - Math.round(count * 1_000_000 / fps)) >= 500_000 / fps) throw new Error('Encoder reordered or dropped a frame.');
         const data = new Uint8Array(chunk.byteLength);
         chunk.copyTo(data);
         parts.push(new Blob([mp4Fragment(count, data, chunk.type === 'key') as Uint8Array<ArrayBuffer>]));

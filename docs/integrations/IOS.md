@@ -1,35 +1,46 @@
 # iOS (Pixel Pocket on iPhone)
 
-Status: **spike, not approved.** Branch `feature/pocket-ios`. Proposal from the Pixel Pocket plan (kept outside the repo): the same web app, packaged for iOS with Capacitor.
+Status: **spike.** The Capacitor shell is on `main` (PR #80); simulator fixes in `feature/pocket-ios-sim`. Proposal from the Pixel Pocket plan (kept outside the repo): the same web app, packaged for iOS with Capacitor.
 
-## Result so far
+## Result on the iPhone SE simulator (2026-11-28)
 
-| Check | Status |
+Xcode 27.2, iOS 27.2 runtime, *iPhone SE (3rd generation)* simulator (375 × 667 pt), Debug build, `main` at 318de69 plus the fixes below. Screenshots were sent to the Lead with the report; none are kept in the repo.
+
+| Check | Result |
 | --- | --- |
-| Static export for Capacitor, web and Electron builds unchanged | **Works.** `npm run build:ios` exports `/`, `/output` and `/_not-found` as static pages |
-| Capacitor iOS project (Swift Package Manager, no CocoaPods) | **Generated and synced.** `cap doctor`: "iOS looking great" |
-| Build with Xcode and launch on the iPhone SE simulator | **Not run.** This Mac has only the Command Line Tools, no Xcode |
-| App loads in WKWebView | Not tested (needs the simulator) |
-| Guided LED flow draws a test card at the right size | Not tested |
-| Save PNG to Photos / share sheet | Code written (`PocketShare`), not compiled or tested |
-| MP4 export (WebCodecs `VideoEncoder` in WKWebView) | Not tested |
-| Full-screen test card on an HDMI / AirPlay second screen | Prototype written (`ExternalDisplay`), not compiled or tested |
+| Static export for Capacitor, web and Electron builds unchanged | **Works.** `npm run build:ios` exports `/`, `/output`, `/pocket` and `/_not-found` |
+| Build with Xcode (Swift Package Manager, no CocoaPods) | **Works** after one fix (iOS 15 availability, below) |
+| App loads in WKWebView | **Works.** First paint 2.8 s in the simulator. Projects persist across launches (IndexedDB) |
+| `/pocket` renders | **Works** after the router fix below. Fits 375 pt |
+| Guided flow makes a test card at the right size | **Works.** Screen A, 8 × 4 cabinets of 192 px, card 1536 × 768 inside OUT 1 1920 × 1080 |
+| Save PNG via the share sheet, to Photos | **Works** after the shim fix below. Photos asks for add-only access with our text. The saved file is a PNG, 1920 × 1080 |
+| MP4 export (WebCodecs `VideoEncoder` in WKWebView) | **Works** after the timestamp fix below. Wall Build video saved to Photos: H.264 High, 1536 × 768, 30 fps, 23 s, 3.4 MB |
+| Test card on an HDMI / AirPlay second screen | **Not tested.** Compiles. Next: Simulator → I/O → External Displays, then a real adapter |
 
-Nothing in the Swift files has been compiled: the iOS SDK comes only with Xcode. Treat them as a reviewed draft until the first Xcode build.
+The simulator encodes with the Mac's VideoToolbox, so an iPhone SE device test is still needed for MP4 speed and memory.
 
-### To finish the check
+### Fixes found on the simulator
 
-1. The owner installs Xcode from the Mac App Store (free, needs their Apple ID, about 10 GB), opens it once so it installs the iOS platform and simulators, and then runs:
-   ```bash
-   sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-   ```
-2. Then, on the branch:
-   ```bash
-   npm ci
-   npm run build:ios
-   npm run open:ios
-   ```
-   In Xcode, pick the *iPhone SE (3rd generation)* simulator and Run. Simulator builds don't need signing.
+1. **`/pocket` opened the home page.** Capacitor's default router serves `index.html` for any path without an extension (a single-page app). Next's static export writes `pocket.html`. `StaticExportRouter` in `PocketBridgeViewController.swift` serves `<path>.html` when it exists.
+2. **Save PNG did nothing**, and iOS logged a failed attempt to open the `blob:` URL. The download shim was added in `webViewConfiguration(for:)`, but Capacitor swaps in its own `userContentController` after that call, so the script was dropped. It is now added in `capacitorDidLoad()`.
+3. **MP4 export stopped with "Encoder reordered or dropped a frame."** A probe in the simulator's Safari (300 frames, 30 and 60 fps, realtime and quality) gets every frame back in order, but some timestamps come back 1 µs low: `4033332` for `4033333`. WebKit passes them through its own time base. `exportMp4` compared them exactly. The file's timing comes from the frame count, not from that value, so `src/modules/output/video-export.ts` now accepts a drift under half a frame. A reordered or dropped frame is off by a whole frame or more and is still rejected. Covered by a new test in `tests/output-video.test.ts`.
+4. **Build error:** `UISceneSession.Role.windowExternalDisplayNonInteractive` is iOS 16+, and the target is iOS 15. `AppDelegate` checks the version, and `Info.plist` declares the iOS 15 role too.
+
+### Seen, not fixed here (other lanes)
+
+- The Pixel Lab home page is wider than 375 pt: the whole page scrolls sideways to reach *Pixel Pocket* and *Import project file*.
+- The Pixel Lab workspace opens on launch when a project was last open there. It doesn't fit 375 pt (expected, it's the desktop UI). On the phone, the app should probably start on `/pocket`.
+
+### Run it
+
+```bash
+npm ci
+npm run build:ios
+npm run open:ios
+```
+In Xcode, pick an *iPhone SE (3rd generation)* simulator and Run. Simulator builds don't need signing. iOS 27.2 doesn't ship an SE simulator; create one with `xcrun simctl create "iPhone SE (3rd generation)" com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation com.apple.CoreSimulator.SimRuntime.iOS-27-2`.
+
+Swift Package Manager fetches Capacitor's iOS framework from `github.com/ionic-team/capacitor-swift-pm` at 8.6.3, pinned in `Package.resolved`, so the first build needs network.
 
 ## How it is built
 
@@ -43,7 +54,7 @@ Nothing in the Swift files has been compiled: the iOS SDK comes only with Xcode.
 
 | File | What it does |
 | --- | --- |
-| `PocketBridgeViewController.swift` | Subclass of `CAPBridgeViewController`. Registers the two plugins below, and adds a user script that runs before the app. The app saves files with `<a download>` on a `blob:` URL, which WKWebView ignores; the script reroutes only those clicks to `PocketShare`. Other links behave as before. |
+| `PocketBridgeViewController.swift` | Subclass of `CAPBridgeViewController`. Registers the two plugins below, serves `<page>.html` for clean paths (`StaticExportRouter`), and adds a user script that runs before the app. The app saves files with `<a download>` on a `blob:` URL, which WKWebView ignores; the script reroutes only those clicks to `PocketShare`. Other links behave as before. |
 | `PocketSharePlugin.swift` | Writes the file to the app's temporary folder under its own name and opens the iOS share sheet: *Save Image* / *Save Video* (Photos), *Save to Files*, AirDrop. |
 | `ExternalDisplay.swift` | External screen support, below. |
 | `SceneDelegate.swift`, `AppDelegate.swift`, `Info.plist` | Use the subclass; route the external display scene; `NSPhotoLibraryAddUsageDescription` for Save to Photos. |

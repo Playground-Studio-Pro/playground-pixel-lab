@@ -37,7 +37,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                      configurationForConnecting connectingSceneSession: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         // An HDMI or AirPlay screen connects as its own scene (ExternalDisplay.swift).
-        if connectingSceneSession.role == .windowExternalDisplayNonInteractive {
+        // iOS 16 renamed the role; iOS 15 (the deployment target) still uses the old one.
+        let isExternal: Bool
+        if #available(iOS 16.0, *) {
+            isExternal = connectingSceneSession.role == .windowExternalDisplayNonInteractive
+        } else {
+            isExternal = connectingSceneSession.role == .windowExternalDisplay
+        }
+        if isExternal {
             let external = UISceneConfiguration(name: "External Display", sessionRole: connectingSceneSession.role)
             external.delegateClass = ExternalDisplaySceneDelegate.self
             return external
