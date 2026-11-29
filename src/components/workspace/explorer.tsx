@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { AlertCircle, AlertTriangle, ClipboardList, Info, Plus } from "lucide-react";
 import { useFastMapOpen } from "@/components/shell/fast-map/open-store";
+import { ImportPixelMapRow } from "@/components/shell/slice-import/import-row";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Id } from "@/domain/model";
@@ -99,6 +100,7 @@ export function Explorer() {
               <ClipboardList className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
               <span className="min-w-0 truncate text-muted-foreground">Fast map: paste a list, fix on the wall</span>
             </Row>
+            <ImportPixelMapRow render={({ onClick, children }) => <Row onClick={onClick} testId="open-import-pixel-map">{children}</Row>} />
           </div>
 
           <div>

@@ -350,3 +350,7 @@ Parsing and arranging the 8-screen HP Stage list, and 60-screen seeded lists, ru
 ## Guided LED flow (Product Design, 2026-11-26)
 
 Adds `pdfjs-dist` 6.5.438, loaded only when a PDF drawing is opened (`pdf-reader.ts` is imported dynamically from the guided flow, which itself loads on first use). Its worker runs on the main thread from a lazily imported module, so no worker URL or Electron change is needed. Measured sizes are in DECISIONS (2026-11-26).
+
+## Slice detector (Mapping, 2026-11-28)
+
+`npx vitest run --config scripts/perf/vitest.config.mts scripts/perf/slice-detect.perf.ts`, Apple M1 Max, Node: a 3840×2160 map of 24 screens with 1 px seams, **median 382 ms of 7 runs**. It runs once per imported file, on the main thread; the dialog shows "Reading pixel map…" meanwhile. Not measured on a phone. The detector and its dialog are imported only when a file is picked; the explorer row and its icon are in the initial bundle. Bundle size before and after not measured.
