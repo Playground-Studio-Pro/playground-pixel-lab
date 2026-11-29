@@ -1,7 +1,7 @@
 import type { ResolvedMapping } from "@/engines/mapping";
 import { drawScene, readPngSize } from "@/exports/png";
 import { outputScene } from "@/exports/scene";
-import { drawCalibration } from "../calibration/draw";
+import { drawCalibration, type LogoRaster } from "../calibration/draw";
 import type { GuidedCard } from "./cards";
 
 /**
@@ -16,7 +16,8 @@ export interface PngFile {
   readonly height: number;
 }
 
-async function encode(canvas: HTMLCanvasElement, name: string): Promise<PngFile> {
+/** Encodes a canvas as PNG and checks its header carries the size it was drawn at. */
+export async function encodePng(canvas: HTMLCanvasElement, name: string): Promise<PngFile> {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error(`The browser couldn't encode a ${canvas.width}×${canvas.height} PNG for ${name}.`);
   const size = readPngSize(new Uint8Array(await blob.slice(0, 24).arrayBuffer()));
@@ -24,16 +25,21 @@ async function encode(canvas: HTMLCanvasElement, name: string): Promise<PngFile>
   return { name, blob, width: size.width, height: size.height };
 }
 
-export async function cardPng(card: GuidedCard, fontFamily: string): Promise<PngFile> {
+/** The card drawn 1:1 on a new canvas. `logo` is the brand logo when the card was built with a brand. */
+export function cardCanvas(card: GuidedCard, fontFamily: string, logo: LogoRaster | null = null): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = card.frame.width;
   canvas.height = card.frame.height;
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) throw new Error(`The browser couldn't allocate a ${card.frame.width}×${card.frame.height} image.`);
-  const options = { scale: 1, fontFamily, logo: null, frame: 0, fps: 30 as const };
+  const options = { scale: 1, fontFamily, logo, frame: 0, fps: 30 as const };
   drawCalibration(ctx, card.frame, options, "static");
   drawCalibration(ctx, card.frame, options, "counters");
-  return encode(canvas, card.fileName);
+  return canvas;
+}
+
+export async function cardPng(card: GuidedCard, fontFamily: string, logo: LogoRaster | null = null): Promise<PngFile> {
+  return encodePng(cardCanvas(card, fontFamily, logo), card.fileName);
 }
 
 /** The processor pixel map of every output: where each screen sits, from the existing pixel map export. */
@@ -43,7 +49,7 @@ export async function pixelMapPngs(mapping: ResolvedMapping, projectName: string
     const scene = outputScene(mapping, output.outputId, `${projectName} · OUT ${i + 1}`);
     const canvas = document.createElement("canvas");
     drawScene(scene, canvas);
-    files.push(await encode(canvas, `pixel-map_out-${i + 1}_${scene.width}x${scene.height}.png`));
+    files.push(await encodePng(canvas, `pixel-map_out-${i + 1}_${scene.width}x${scene.height}.png`));
   }
   return files;
 }

@@ -244,3 +244,22 @@ export function finaleOps(screens: readonly FinaleScreen[], tick: number, brand:
   }
   return ops;
 }
+
+// ── Test card logo ──────────────────────────────────────────────────────────
+
+/**
+ * The brand logo on a test card `width` × `height` px: centred on the largest screen (clipped to the card), so it
+ * is on a screen and never in a gap between walls, on a plate of the primary colour with an accent strip.
+ * `box` is absent when no screen can hold it. Same rule as the Live preview's test card.
+ */
+export function brandCardLogo(width: number, height: number, screens: readonly BrandBox[], brand: BrandKit & { readonly logo: BrandLogo }): { aspect: number; box?: BrandBox; plate: { fill: string; band: string } } {
+  const aspect = brand.logo.width / brand.logo.height;
+  const clip = (r: BrandBox) => {
+    const x = Math.max(0, r.x);
+    const y = Math.max(0, r.y);
+    return { x, y, width: Math.min(width, r.x + r.width) - x, height: Math.min(height, r.y + r.height) - y };
+  };
+  const largest = screens.map(clip).filter((r) => r.width > 0 && r.height > 0).sort((a, b) => b.width * b.height - a.width * a.height)[0];
+  const box = largest ? fitLogo(largest, aspect, CARD_LOGO) : null;
+  return { aspect, ...(box ? { box } : {}), plate: { fill: brand.primary, band: brand.accent } };
+}
